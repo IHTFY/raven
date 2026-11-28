@@ -1,8 +1,8 @@
 // Service worker template. The build (see vite.config.js) fills in VERSION and PRECACHE and writes it to dist/sw.js.
-const VERSION = '9733103352e0';
+const VERSION = '8259bee64ad8';
 const PRECACHE = ["/","/apple-touch-icon.png","/assets/index-C_AW6Ywr.js","/assets/index-D_Qk4JPx.css","/favicon-32.png","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest"];
 // SHA-256 of the built index.html, so install can tell when a CDN edge still serves the previous page.
-const SHELL_HASH = '3d7650828acb4986aa5ed1fbefd72df8135477f24d5dcab22cf543a8e6abea4e';
+const SHELL_HASH = 'd82a3aead3ff7da0f28b159d39beea07a3606fb493f2dce44ff2f30ee49e0b6f';
 const PREFIX = 'raven-';
 const CACHE = `${PREFIX}${VERSION}`;
 
