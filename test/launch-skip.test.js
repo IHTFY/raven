@@ -131,6 +131,9 @@ it('drops the guard a second after a release that brought no click', async () =>
     const { button, pressed } = control();
     tap(document.getElementById('launch'));
     release(document.body);
+    // A click that comes while the copy still shows only skips it, so let the launch end first.
+    settle();
+    await vi.waitFor(() => expect(document.getElementById('launch')).toBeNull());
     vi.advanceTimersByTime(1000);
     click(button);
     expect(pressed).toHaveBeenCalledTimes(1);
@@ -230,5 +233,12 @@ it('skips on a key and keeps it from the page', () => {
   document.removeEventListener('keydown', pressed);
   expect(animation.finish).toHaveBeenCalled();
   expect(key.defaultPrevented).toBe(true);
+  expect(pressed).not.toHaveBeenCalled();
+});
+
+it('only skips on a click with no press before it, as a screen reader sends', () => {
+  const { button, pressed } = control();
+  click(button, { pointerId: -1, detail: 0 });
+  expect(animation.finish).toHaveBeenCalled();
   expect(pressed).not.toHaveBeenCalled();
 });
