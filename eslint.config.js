@@ -27,8 +27,10 @@ export default defineConfig(
         'error',
         { allowDefaultCaseForExhaustiveSwitch: false, requireDefaultForNonUnion: true },
       ],
-      // TypeScript `as` / `<T>` assertions do not exist in JavaScript; JSDoc @type casts are not checked here.
-      '@typescript-eslint/consistent-type-assertions': 'off',
+      '@typescript-eslint/consistent-type-assertions': [
+        'error',
+        { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' },
+      ],
       complexity: ['error', 6],
       'max-depth': ['error', 2],
       'no-nested-ternary': 'error',
@@ -67,8 +69,19 @@ export default defineConfig(
     },
   },
   {
-    // sonarjs misreads Svelte 5 `{@render snippet(...)}` calls as using a void return value.
+    // ban-ts-comment only inspects comments before the first program node, which is `<script>` in Svelte.
     files: ['**/*.svelte'],
+    rules: {
+      'no-warning-comments': ['error', { terms: ['@ts-nocheck'], location: 'anywhere' }],
+    },
+  },
+  {
+    // sonarjs misreads Svelte 5 `{@render ...}` calls as using a void return value.
+    files: [
+      'src/lib/components/Demo.svelte',
+      'src/lib/components/PlayAd.svelte',
+      'src/lib/components/Sheet.svelte',
+    ],
     rules: {
       'sonarjs/no-use-of-empty-return-value': 'off',
     },
@@ -168,7 +181,11 @@ export default defineConfig(
       'vite.config.js',
     ],
     rules: {
-      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': 'allow-with-description' }],
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        { 'ts-nocheck': 'allow-with-description', minimumDescriptionLength: 10 },
+      ],
+      'no-warning-comments': 'off',
     },
   },
 

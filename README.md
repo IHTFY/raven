@@ -39,6 +39,6 @@ The puzzles haven't been normed against a population, so a score can't be turned
 pnpm install
 pnpm dev        # local server with hot reload
 pnpm test       # engine tests
-pnpm check      # tests, then a production build
+pnpm check      # lint, knip, type check, tests, build
 pnpm ghdeploy   # build and publish dist/ to GitHub Pages
 ```
