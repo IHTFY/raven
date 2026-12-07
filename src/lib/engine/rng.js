@@ -76,5 +76,5 @@ export function randomSeed() {
 }
 
 /** What a seed from a link or a save may look like. */
-export const SEED = /^[a-z0-9]{1,24}$/i;
+const SEED = /^[a-z0-9]{1,24}$/i;
 export const isSeed = (seed) => typeof seed === 'string' && SEED.test(seed);

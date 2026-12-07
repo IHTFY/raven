@@ -31,7 +31,7 @@ export const regular = (n, r, cx = 50, cy = 50, start = -90) =>
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   });
 
-export const star = (r, cx = 50, cy = 50) =>
+const star = (r, cx = 50, cy = 50) =>
   regular(10, r, cx, cy).map(([x, y], i) => (i % 2 ? [cx + (x - cx) * 0.45, cy + (y - cy) * 0.45] : [x, y]));
 
 /** Points along a circular arc, clockwise from `from` to `to` degrees. */
