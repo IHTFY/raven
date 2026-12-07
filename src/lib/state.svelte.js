@@ -1,4 +1,4 @@
-// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 /**
  * App state, saved in localStorage. Puzzles themselves are never saved:
  * a seed always rebuilds the same ones.

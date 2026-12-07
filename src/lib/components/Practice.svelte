@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
   import { go } from '../router.svelte.js';
   import { pressesControl } from '../keys.js';
   import { choosePractice, levelOf, nextPractice, practicePuzzle, startPractice, store } from '../state.svelte.js';

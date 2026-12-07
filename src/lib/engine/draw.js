@@ -1,4 +1,4 @@
-// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 /**
  * Figures are lists of primitives in a 100×100 box: polygons, open lines and
  * circles, each with a fill and stroke color name (ink, paper, mid, none).

@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
   const PATHS = {
     back: 'M15 5l-7 7 7 7',
     next: 'M9 5l7 7-7 7',

@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
   import { screenAdSlot } from '../ads.js';
   import { trackPurchase } from '../purchase.svelte.js';
   import { go } from '../router.svelte.js';

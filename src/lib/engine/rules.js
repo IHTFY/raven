@@ -1,4 +1,4 @@
-// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 /**
  * Generator rules. Each rule fills the 3×3 grid for one attribute and can
  * explain itself in a sentence. Scores feed the difficulty estimate and

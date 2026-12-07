@@ -98,15 +98,81 @@ export default defineConfig(
       'sonarjs/code-eval': 'off',
     },
   },
+
+  // Existing files carrying `@ts-nocheck` until typed; tracked in #ISSUE.
   {
-    // This config file holds the tracking TODOs for existing-file exceptions until the issue is cleared.
-    files: ['eslint.config.js'],
+    files: [
+      'src/App.svelte',
+      'src/lib/ads.js',
+      'src/lib/benchmarks.js',
+      'src/lib/components/Bars.svelte',
+      'src/lib/components/Choices.svelte',
+      'src/lib/components/Demo.svelte',
+      'src/lib/components/Explain.svelte',
+      'src/lib/components/History.svelte',
+      'src/lib/components/Home.svelte',
+      'src/lib/components/Icon.svelte',
+      'src/lib/components/Logo.svelte',
+      'src/lib/components/PlayAd.svelte',
+      'src/lib/components/Practice.svelte',
+      'src/lib/components/Quiz.svelte',
+      'src/lib/components/Results.svelte',
+      'src/lib/components/Review.svelte',
+      'src/lib/components/Screens.svelte',
+      'src/lib/components/Sheet.svelte',
+      'src/lib/components/Stats.svelte',
+      'src/lib/engine/choices.js',
+      'src/lib/engine/draw.js',
+      'src/lib/engine/families/figures.js',
+      'src/lib/engine/families/pointers.js',
+      'src/lib/engine/families/sets.js',
+      'src/lib/engine/generate.js',
+      'src/lib/engine/geometry.js',
+      'src/lib/engine/grid.js',
+      'src/lib/engine/kinds.js',
+      'src/lib/engine/rng.js',
+      'src/lib/engine/rules.js',
+      'src/lib/engine/solver.js',
+      'src/lib/explain.js',
+      'src/lib/format.js',
+      'src/lib/keys.js',
+      'src/lib/launch.js',
+      'src/lib/motion.js',
+      'src/lib/router.svelte.js',
+      'src/lib/state.svelte.js',
+      'src/lib/stats.js',
+      'src/main.js',
+      'src/sw.js',
+      'test/ads.test.js',
+      'test/app.test.js',
+      'test/benchmarks.test.js',
+      'test/contrast.test.js',
+      'test/cross-tab-screen.test.js',
+      'test/error-screen.test.js',
+      'test/explain.test.js',
+      'test/generate.test.js',
+      'test/launch-skip.test.js',
+      'test/past-result.test.js',
+      'test/prepare-test.test.js',
+      'test/pwa.test.js',
+      'test/quiz-dwell.test.js',
+      'test/review-demo.test.js',
+      'test/screen-ads.test.js',
+      'test/sheet-focus.test.js',
+      'test/solver.test.js',
+      'test/stats-screen.test.js',
+      'test/stats.test.js',
+      'test/sw-network.test.js',
+      'test/theme.test.js',
+      'test/two-tabs.test.js',
+      'vite.config.js',
+    ],
     rules: {
-      'sonarjs/todo-tag': 'off',
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-nocheck': 'allow-with-description' }],
     },
   },
 
-  // TODO(strict-lint issue): existing files that predate the strict lint setup.
+  // Existing files that predate the strict lint setup; tracked in #ISSUE.
   // Each entry turns off only the rules that file currently breaks.
   {
     files: ['src/App.svelte'],
@@ -119,7 +185,6 @@ export default defineConfig(
   {
     files: ['src/lib/ads.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -130,7 +195,6 @@ export default defineConfig(
   {
     files: ['src/lib/benchmarks.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
@@ -370,7 +434,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/choices.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -382,7 +445,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/draw.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -395,7 +457,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/families/figures.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
@@ -404,7 +465,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/families/pointers.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -416,7 +476,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/families/sets.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -428,7 +487,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/generate.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -444,7 +502,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/geometry.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -460,7 +517,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/grid.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
       '@typescript-eslint/restrict-plus-operands': 'off',
@@ -469,7 +525,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/kinds.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
@@ -481,7 +536,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/rng.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -493,7 +547,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/rules.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -507,7 +560,6 @@ export default defineConfig(
   {
     files: ['src/lib/engine/solver.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -524,7 +576,6 @@ export default defineConfig(
   {
     files: ['src/lib/explain.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -541,7 +592,6 @@ export default defineConfig(
   {
     files: ['src/lib/format.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -551,7 +601,6 @@ export default defineConfig(
   {
     files: ['src/lib/keys.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
     },
@@ -559,7 +608,6 @@ export default defineConfig(
   {
     files: ['src/lib/launch.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -572,7 +620,6 @@ export default defineConfig(
   {
     files: ['src/lib/motion.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
     },
@@ -587,14 +634,12 @@ export default defineConfig(
   {
     files: ['src/lib/router.svelte.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/restrict-template-expressions': 'off',
     },
   },
   {
     files: ['src/lib/state.svelte.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-unnecessary-condition': 'off',
@@ -617,7 +662,6 @@ export default defineConfig(
   {
     files: ['src/lib/stats.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -632,14 +676,12 @@ export default defineConfig(
   {
     files: ['src/main.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
     },
   },
   {
     files: ['src/sw.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -653,7 +695,6 @@ export default defineConfig(
   {
     files: ['test/ads.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -664,7 +705,6 @@ export default defineConfig(
   {
     files: ['test/app.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -679,7 +719,6 @@ export default defineConfig(
   {
     files: ['test/benchmarks.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       'sonarjs/prefer-specific-assertions': 'off',
     },
@@ -687,7 +726,6 @@ export default defineConfig(
   {
     files: ['test/contrast.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -700,7 +738,6 @@ export default defineConfig(
   {
     files: ['test/cross-tab-screen.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -714,7 +751,6 @@ export default defineConfig(
   {
     files: ['test/error-screen.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unnecessary-condition': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -727,7 +763,6 @@ export default defineConfig(
   {
     files: ['test/explain.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -741,7 +776,6 @@ export default defineConfig(
   {
     files: ['test/generate.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -758,7 +792,6 @@ export default defineConfig(
   {
     files: ['test/launch-skip.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -770,7 +803,6 @@ export default defineConfig(
   {
     files: ['test/past-result.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unnecessary-condition': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -783,7 +815,6 @@ export default defineConfig(
   {
     files: ['test/prepare-test.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -794,7 +825,6 @@ export default defineConfig(
   {
     files: ['test/pwa.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -810,7 +840,6 @@ export default defineConfig(
   {
     files: ['test/quiz-dwell.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -822,7 +851,6 @@ export default defineConfig(
   {
     files: ['test/review-demo.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
@@ -834,7 +862,6 @@ export default defineConfig(
   {
     files: ['test/screen-ads.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -848,7 +875,6 @@ export default defineConfig(
   {
     files: ['test/sheet-focus.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/unbound-method': 'off',
@@ -857,7 +883,6 @@ export default defineConfig(
   {
     files: ['test/solver.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
     },
@@ -865,7 +890,6 @@ export default defineConfig(
   {
     files: ['test/stats-screen.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/unbound-method': 'off',
@@ -874,7 +898,6 @@ export default defineConfig(
   {
     files: ['test/stats.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
       'sonarjs/prefer-specific-assertions': 'off',
@@ -884,7 +907,6 @@ export default defineConfig(
     files: ['test/sw-network.test.js'],
     rules: {
       '@typescript-eslint/await-thenable': 'off',
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -898,7 +920,6 @@ export default defineConfig(
   {
     files: ['test/theme.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -908,7 +929,6 @@ export default defineConfig(
   {
     files: ['test/two-tabs.test.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -925,7 +945,6 @@ export default defineConfig(
   {
     files: ['vite.config.js'],
     rules: {
-      '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',

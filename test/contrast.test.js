@@ -1,4 +1,4 @@
-// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 

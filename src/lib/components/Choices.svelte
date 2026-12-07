@@ -6,7 +6,7 @@
 </script>
 
 <script>
-  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
   import Icon from './Icon.svelte';
   import Figure from './Figure.svelte';
 

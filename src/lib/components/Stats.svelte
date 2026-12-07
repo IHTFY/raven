@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
   import { TEST_LENGTH } from '../engine/generate.js';
   import { clock, oneDecimal } from '../format.js';
   import { go } from '../router.svelte.js';

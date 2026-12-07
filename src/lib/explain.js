@@ -1,4 +1,4 @@
-// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 /**
  * Demos that show a puzzle's rules instead of only telling them. Each rule
  * becomes a few steps for Demo.svelte to play: lines lighting up in a small

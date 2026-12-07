@@ -4,7 +4,7 @@
 </script>
 
 <script>
-  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
   import { MediaQuery } from 'svelte/reactivity';
   import { PLAY_AD_SIZES, PLAY_AD_SLOT, showAdAfterInput } from '../ads.js';
   import { trackPurchase } from '../purchase.svelte.js';

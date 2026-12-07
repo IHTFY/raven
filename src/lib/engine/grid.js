@@ -1,4 +1,4 @@
-// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
+// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
 /**
  * A puzzle grid is a flat array of 9 values in reading order.
  * Cell 8 (bottom right) is the one the player fills in.

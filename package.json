@@ -24,7 +24,7 @@
     "gh-pages": "^6.3.0",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
-    "knip": "6.53.0",
+    "knip": "6.52.0",
     "svelte": "^5.57.2",
     "svelte-check": "^4.7.9",
     "typescript": "~6.0.3",
