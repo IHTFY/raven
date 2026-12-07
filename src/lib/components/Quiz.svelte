@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { flushSync, onDestroy, untrack } from 'svelte';
   import { go } from '../router.svelte.js';
   import { clock, plural } from '../format.js';

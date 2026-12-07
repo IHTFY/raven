@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import Board from './Board.svelte';
   import Explain from './Explain.svelte';
   import Icon from './Icon.svelte';

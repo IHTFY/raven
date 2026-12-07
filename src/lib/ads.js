@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 // The ads on the Results and Home screens and beside the puzzles come from the
 // shared IHTFY loader, which ihtfy.com serves for all the games (its source is
 // in the IHTFY/com.ihtfy repo). Nothing ad-related loads before the player's

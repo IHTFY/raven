@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Generator rules. Each rule fills the 3×3 grid for one attribute and can
  * explain itself in a sentence. Scores feed the difficulty estimate and

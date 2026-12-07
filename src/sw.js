@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 // Service worker template. The build (see vite.config.js) fills in VERSION and PRECACHE and writes it to dist/sw.js.
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;

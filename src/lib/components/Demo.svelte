@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { prefersReducedMotion } from 'svelte/motion';
   import Figure from './Figure.svelte';
   import Icon from './Icon.svelte';

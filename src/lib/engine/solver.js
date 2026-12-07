@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * The solver checks puzzles without knowing how they were made. It holds a
  * library of hypotheses a person might try on one attribute, keeps the

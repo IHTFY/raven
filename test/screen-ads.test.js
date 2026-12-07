@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let app;

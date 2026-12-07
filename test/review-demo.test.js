@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 import Review from '../src/lib/components/Review.svelte';

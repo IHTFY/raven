@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   /**
    * A one-series bar chart in plain HTML. Each bar is { label, value, tip };
    * hovering or focusing a bar shows its tip. `axis` labels every few bars.

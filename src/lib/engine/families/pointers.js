@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Families that point somewhere: a glyph turned in 45° steps, plus one more
  * attribute. No glyph looks the same after any turn, so every direction

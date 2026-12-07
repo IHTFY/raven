@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { currentTheme } from './lib/state.svelte.js';
   import Failed from './lib/components/Failed.svelte';
   import Screens from './lib/components/Screens.svelte';

@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Attribute kinds. Every figure is described by a few attributes, and an
  * attribute's kind decides which rules can drive it and which hypotheses

@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Seeded random numbers, so a seed always rebuilds the same puzzles.
  * sfc32 generator, seeded with the cyrb128 hash of a string.

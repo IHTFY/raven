@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 import { describe, expect, it } from 'vitest';
 import { figure, figureKey, rotate } from '../src/lib/engine/draw.js';
 import { FAMILIES } from '../src/lib/engine/families/index.js';

@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Puzzle generation. A plan gives every attribute of a family one rule, and
  * its score estimates how hard the puzzle is. A test walks a target score

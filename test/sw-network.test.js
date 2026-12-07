@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 // Runs the service worker template against a fake network and cache, to check how pages and other
 // unhashed files are served when the network is slow, down, or failing.
 import { readFileSync } from 'node:fs';

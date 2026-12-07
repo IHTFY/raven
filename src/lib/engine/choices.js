@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Six answer options. Each wrong option changes the answer along a few
  * independent axes, and the options form a balanced design: every value of

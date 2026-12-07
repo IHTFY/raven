@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * The installed app's launch: the icon is a 2×2 puzzle, the logo on Home a 3×3 one.
  * The icon's four pieces spread to the logo's four corners (circle to circle, question

@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 import { describe, expect, it } from 'vitest';
 import { BENCHMARKS, benchmarkOf, currentBenchmarks, fingerprint, firstTry } from '../src/lib/benchmarks.js';
 import { GENERATOR, generateTest } from '../src/lib/engine/generate.js';

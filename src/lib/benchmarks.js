@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Benchmark tests: fixed seeds that everyone takes, so scores compare
  * across people rather than across random tests. A seed only builds the

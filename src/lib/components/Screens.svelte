@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { GENERATOR } from '../engine/generate.js';
   import { isSeed } from '../engine/rng.js';
   import { rise } from '../motion.js';

@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Families built from whole shapes: one shape, a group of shapes, two
  * counts on either side of a line, and a shape inside a shape.

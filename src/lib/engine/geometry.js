@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Symmetries of a set attribute's slots. A transform permutes the slots
  * (perm[i] is where slot i goes) and maps a mask through a lookup table.

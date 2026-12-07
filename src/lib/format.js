@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /** Display helpers. Dates follow the browser's locale. */
 
 export const clock = (ms) => {

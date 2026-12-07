@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { figure, shape, PAPER, INK, MID } from '../engine/draw.js';
   import { gridOf } from '../engine/grid.js';
   import Figure from './Figure.svelte';

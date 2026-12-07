@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { onMount } from 'svelte';
   import { appear, slideUp } from '../motion.js';
   import Icon from './Icon.svelte';

@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 import { describe, expect, it } from 'vitest';
 import { FAMILIES } from '../src/lib/engine/families/index.js';
 import { candidates, determined, explanations } from '../src/lib/engine/solver.js';

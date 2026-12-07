@@ -1,4 +1,5 @@
 <script>
+  // @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
   import { demoOf } from '../explain.js';
   import Demo from './Demo.svelte';
 

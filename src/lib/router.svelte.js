@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /** Hash routes like #/test/abc123, so links can be shared and Back works. */
 
 const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);

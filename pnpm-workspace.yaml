@@ -1,2 +1,4 @@
+overrides:
+  ws: 8.23.1
 minimumReleaseAgeExclude:
   - knip@6.53.0

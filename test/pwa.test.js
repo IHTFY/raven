@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 // Builds the site and checks that it can be installed and played offline.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

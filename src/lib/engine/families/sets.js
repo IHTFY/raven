@@ -1,3 +1,4 @@
+// @ts-nocheck -- Existing JS file; tracked in the strict-lint issue.
 /**
  * Families where each picture shows a subset of fixed slots: squares on a
  * board, lines on a square, spokes around a hub, parts of a target.
