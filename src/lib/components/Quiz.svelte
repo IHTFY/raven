@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { flushSync, onDestroy, untrack } from 'svelte';
   import { go } from '../router.svelte.js';
   import { clock, plural } from '../format.js';

@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { currentTheme } from './lib/state.svelte.js';
   import Failed from './lib/components/Failed.svelte';
   import Screens from './lib/components/Screens.svelte';

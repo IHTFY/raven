@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Attribute kinds. Every figure is described by a few attributes, and an
  * attribute's kind decides which rules can drive it and which hypotheses

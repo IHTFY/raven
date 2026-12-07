@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { noteGameFinished } from '../ads.js';
   import { go, shareUrl } from '../router.svelte.js';
   import { duration, shortDate } from '../format.js';

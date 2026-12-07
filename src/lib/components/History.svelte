@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { go } from '../router.svelte.js';
   import { duration, shortDate } from '../format.js';
   import { canReview, resultKey, store } from '../state.svelte.js';

@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Benchmark tests: fixed seeds that everyone takes, so scores compare
  * across people rather than across random tests. A seed only builds the

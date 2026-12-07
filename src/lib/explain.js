@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Demos that show a puzzle's rules instead of only telling them. Each rule
  * becomes a few steps for Demo.svelte to play: lines lighting up in a small

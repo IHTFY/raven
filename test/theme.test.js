@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let updates;

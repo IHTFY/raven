@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /** Hash routes like #/test/abc123, so links can be shared and Back works. */
 
 const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);

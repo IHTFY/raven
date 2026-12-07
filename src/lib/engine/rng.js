@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Seeded random numbers, so a seed always rebuilds the same puzzles.
  * sfc32 generator, seeded with the cyrb128 hash of a string.

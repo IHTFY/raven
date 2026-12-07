@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Stats from '../src/lib/components/Stats.svelte';

@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   /**
    * A one-series bar chart in plain HTML. Each bar is { label, value, tip };
    * hovering or focusing a bar shows its tip. `axis` labels every few bars.

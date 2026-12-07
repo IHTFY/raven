@@ -112,7 +112,7 @@ export default defineConfig(
     },
   },
 
-  // Existing files carrying `@ts-nocheck` until typed; tracked in #ISSUE.
+  // Existing files carrying `@ts-nocheck` until typed; tracked in #99.
   {
     files: [
       'src/App.svelte',
@@ -189,7 +189,7 @@ export default defineConfig(
     },
   },
 
-  // Existing files that predate the strict lint setup; tracked in #ISSUE.
+  // Existing files that predate the strict lint setup; tracked in #99.
   // Each entry turns off only the rules that file currently breaks.
   {
     files: ['src/App.svelte'],

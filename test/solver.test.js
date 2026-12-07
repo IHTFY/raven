@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { describe, expect, it } from 'vitest';
 import { FAMILIES } from '../src/lib/engine/families/index.js';
 import { candidates, determined, explanations } from '../src/lib/engine/solver.js';

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GENERATOR, TEST_LENGTH, generateTest } from '../src/lib/engine/generate.js';
 

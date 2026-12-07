@@ -1,5 +1,5 @@
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   const PATHS = {
     back: 'M15 5l-7 7 7 7',
     next: 'M9 5l7 7-7 7',

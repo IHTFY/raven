@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Six answer options. Each wrong option changes the answer along a few
  * independent axes, and the options form a balanced design: every value of

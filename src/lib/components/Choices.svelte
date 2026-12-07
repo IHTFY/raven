@@ -6,7 +6,7 @@
 </script>
 
 <script>
-  // @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+  // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import Icon from './Icon.svelte';
   import Figure from './Figure.svelte';
 

@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Statistics from what the browser has saved: finished tests (with their
  * per-puzzle times, styles, and outcomes when they were kept) and answered

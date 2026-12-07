@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import Sheet from '../src/lib/components/Sheet.svelte';

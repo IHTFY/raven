@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Figures are lists of primitives in a 100×100 box: polygons, open lines and
  * circles, each with a fill and stroke color name (ink, paper, mid, none).

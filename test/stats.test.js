@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { describe, expect, it } from 'vitest';
 import { attempts, byCombination, byFamily, byPosition, byRule, comboName, histogram, median, parseKind, summary } from '../src/lib/stats.js';
 

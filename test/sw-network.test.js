@@ -1,4 +1,4 @@
-// @ts-nocheck -- existing strict-lint exception, tracked in #ISSUE
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 // Runs the service worker template against a fake network and cache, to check how pages and other
 // unhashed files are served when the network is slow, down, or failing.
 import { readFileSync } from 'node:fs';
