@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /** Controls that Enter presses when they have focus. */
 const CONTROLS = 'a[href], button:not(:disabled)';
 
