@@ -73,6 +73,16 @@ describe('when a puzzle can’t be built', () => {
     expect(button('Take the test')).toBeDefined();
   });
 
+  it('clears the expired test that failed at startup on the practice route', async () => {
+    const test = aTest({ started: 1000, deadline: 2000 });
+    const { store } = await open({ saved: { test, practice: aPractice }, hash: '#/practice', broken: { test: true } });
+    button('Clear it and go home').click();
+    svelte.flushSync();
+    expect(store.practice).toEqual(aPractice);
+    expect(store.test).toBeNull();
+    expect(JSON.parse(localStorage.getItem('raven'))).toMatchObject({ test: null, practice: aPractice });
+  });
+
   it('shows the way out for a practice puzzle that can’t be built, and clears only the practice', async () => {
     const { store } = await open({
       saved: { practice: aPractice, test: aTest() },

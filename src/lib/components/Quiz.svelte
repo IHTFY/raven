@@ -3,7 +3,7 @@
   import { go } from '../router.svelte.js';
   import { clock, plural } from '../format.js';
   import { pressesControl } from '../keys.js';
-  import { answerTest, finishTest, puzzlesFor, spendTime, store } from '../state.svelte.js';
+  import { answerTest, finishTest, testPuzzles, spendTime, store } from '../state.svelte.js';
   import Board from './Board.svelte';
   import { optionForKey } from './Choices.svelte';
   import Icon from './Icon.svelte';
@@ -11,7 +11,7 @@
   import Sheet from './Sheet.svelte';
 
   const test = $derived(store.test);
-  const puzzles = $derived(puzzlesFor(test.seed));
+  const puzzles = $derived(testPuzzles(test));
   const last = $derived(puzzles.length - 1);
 
   const puzzle = $derived(puzzles[test.current]);

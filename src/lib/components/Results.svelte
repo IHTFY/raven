@@ -2,7 +2,7 @@
   import { noteGameFinished } from '../ads.js';
   import { go, shareUrl } from '../router.svelte.js';
   import { duration, shortDate } from '../format.js';
-  import { elapsed, prepareTest, puzzlesFor, secondTap, store } from '../state.svelte.js';
+  import { elapsed, prepareTest, testPuzzles, secondTap, store } from '../state.svelte.js';
   import { benchmarkOf } from '../benchmarks.js';
   import AdBox from './AdBox.svelte';
   import CountUp from './CountUp.svelte';
@@ -14,14 +14,15 @@
   /** `past` is a test from the history; without it, these are the results of the test just finished. */
   let { past = null } = $props();
 
-  const test = past ?? {
+  const result = past;
+  const test = result ?? {
     seed: store.test.seed,
     answers: store.test.answers,
     seconds: elapsed(store.test),
     timedOut: store.test.finished >= store.test.deadline,
     date: store.test.finished,
   };
-  const puzzles = puzzlesFor(test.seed);
+  const puzzles = result ? testPuzzles(result, 'history') : testPuzzles(store.test);
   const benchmark = benchmarkOf(test.seed);
   const outcome = (i) => (test.answers[i] == null ? 'blank' : test.answers[i] === puzzles[i].answer ? 'right' : 'wrong');
   const score = puzzles.filter((_, i) => outcome(i) === 'right').length;

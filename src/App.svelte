@@ -15,6 +15,6 @@
 <svelte:boundary onerror={(error) => console.error(error)}>
   <Screens />
   {#snippet failed(error, reset)}
-    <Failed {reset} />
+    <Failed {error} {reset} />
   {/snippet}
 </svelte:boundary>

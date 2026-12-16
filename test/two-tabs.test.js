@@ -386,8 +386,8 @@ describe('a save merges with what storage holds', () => {
       localStorage.setItem('raven', whole({ test: aTest(), practice: aPractice() }));
       const a = await openTab();
       const b = await openTab();
-      a.clearUnbuildable('practice');
-      a.clearUnbuildable('test');
+      a.clearUnbuildable({ kind: 'practice', ...a.store.practice });
+      a.clearUnbuildable({ kind: 'test', ...a.store.test });
       a.flushSync();
       if (heardFirst) b.hear();
       b.store.theme = 'dark';
@@ -403,11 +403,25 @@ describe('a save merges with what storage holds', () => {
     });
   }
 
+  it('keeps a same-seed retake and the next practice puzzle even before their storage event', async () => {
+    const test = aTest();
+    const practice = aPractice();
+    localStorage.setItem('raven', whole({ test, practice }));
+    const tab = await openTab();
+    const retake = aTest({ started: test.started + 1 });
+    const next = aPractice({ count: practice.count + 1 });
+    localStorage.setItem('raven', whole({ test: retake, practice: next }));
+    tab.clearUnbuildable({ kind: 'practice', ...practice });
+    tab.clearUnbuildable({ kind: 'test', ...test });
+    tab.flushSync();
+    expect(saved()).toMatchObject({ test: retake, practice: next });
+  });
+
   it('takes the practice another tab started after clearing the old one', async () => {
     localStorage.setItem('raven', whole({ practice: aPractice() }));
     const a = await openTab();
     const b = await openTab();
-    a.clearUnbuildable('practice');
+    a.clearUnbuildable({ kind: 'practice', ...a.store.practice });
     a.startPractice();
     a.flushSync();
     const seed = a.store.practice.seed;
@@ -580,7 +594,7 @@ describe('a save merges with what storage holds', () => {
     b.flushSync();
     a.hear();
     expect(a.store.test.seed).toBe('first');
-    a.clearUnbuildable('test');
+    a.clearUnbuildable({ kind: 'test', ...a.store.test });
     a.flushSync();
     expect(saved().test.seed).toBe('second');
     expect(a.store.test.seed).toBe('second');

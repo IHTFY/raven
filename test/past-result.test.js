@@ -51,6 +51,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('keeps a healthy test saved by another tab before clearing the failed test', async () => {
+  const { store } = await open({ saved: { test: { ...running(), finished: Date.now() } }, hash: '#/test/abc', broken: ['abc'] });
+  const replacement = { ...running(), seed: 'def' };
+  const oldValue = localStorage.getItem('raven');
+  const newValue = JSON.stringify({ ...JSON.parse(oldValue), test: replacement });
+  localStorage.setItem('raven', newValue);
+  window.dispatchEvent(new StorageEvent('storage', { key: 'raven', oldValue, newValue, storageArea: localStorage }));
+  svelte.flushSync();
+  expect(store.test).toEqual(replacement);
+  button('Clear it and go home').click();
+  svelte.flushSync();
+  expect(store.test).toEqual(replacement);
+  expect(JSON.parse(localStorage.getItem('raven')).test).toEqual(replacement);
+});
+
 describe('a past result while another test is running', () => {
   it('asks for a second tap before New test replaces the running test', async () => {
     const test = running();
@@ -85,6 +100,15 @@ describe('a past result while another test is running', () => {
     expect(store.history).toHaveLength(1);
     expect(location.hash).toBe('#/');
     expect(button('Resume test')).toBeDefined();
+  });
+
+  it('keeps a running test even if both it and the past result would fail to build', async () => {
+    const test = running();
+    const { store } = await open({ saved: { test, history: [past] }, hash: '#/history/5000/xyz', broken: ['xyz', 'abc'] });
+    button('Clear it and go home').click();
+    svelte.flushSync();
+    expect(store.test).toEqual(test);
+    expect(store.history).toEqual([past]);
   });
 
   it('asks again when another tab replaced the running test after the first tap', async () => {

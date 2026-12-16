@@ -41,7 +41,7 @@
         expireTest();
       } catch (error) {
         console.error(error);
-        clearUnbuildable('test');
+        clearUnbuildable(error?.failed);
       }
     }, 1000);
     return () => clearInterval(id);
