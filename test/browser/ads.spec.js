@@ -225,7 +225,61 @@ test('still starts the new test cleanly if #google_vignette never calls history.
   expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
   expect(hashAfter).not.toBe(`#/test/${seed2}`);
 
-  // Back skips the replaced #google_vignette entry and goes straight to test 2's results.
+  // Once the late-Back guard window passes, Back skips the replaced #google_vignette entry
+  // and goes straight to test 2's results.
+  await page.waitForTimeout(3200);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+});
+
+test('absorbs a late history.back() arriving after the #google_vignette timeout', async ({ page }) => {
+  const { seed2 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+
+  // Ad ends, timeout fires at 500 ms and starts the new test over #google_vignette.
+  await breakCall(page, 'end');
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const hashAfter = await currentHash(page);
+  expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
+  expect(hashAfter).not.toBe(`#/test/${seed2}`);
+
+  // Remember the exact Quiz DOM node to prove the late Back never flashes Results or remounts Quiz.
+  await page.evaluate(() => {
+    window.__quizGrid = document.querySelector('[aria-label="All puzzles"]');
+  });
+
+  // Google's history.back() arrives late (~250 ms after the fallback replaced the vignette entry).
+  // Wait for both popstates: Google's Back onto test 2, then the router's forward back to test 3.
+  await page.waitForTimeout(250);
+  const visited = await page.evaluate(
+    (expected) =>
+      new Promise((resolve) => {
+        const seen = [];
+        const onPop = () => {
+          seen.push(location.hash);
+          if (seen.length >= 2 && location.hash === expected) {
+            removeEventListener('popstate', onPop);
+            resolve(seen);
+          }
+        };
+        addEventListener('popstate', onPop);
+        history.back();
+      }),
+    hashAfter,
+  );
+  expect(visited).toEqual([`#/test/${seed2}`, hashAfter]);
+
+  // Router kept Quiz mounted on the new test's route without flashing Results.
+  await expect(page).toHaveURL(new RegExp(`${hashAfter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('[aria-label="All puzzles"]') === window.__quizGrid)).toBe(true);
+
+  // The one-shot guard was consumed by Google's late Back, so the player's own Back works right away.
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
   await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();

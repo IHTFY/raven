@@ -3,6 +3,9 @@
 // A full-screen ad adds #google_vignette to the address while it shows and steps Back off it as it closes.
 export const AD_HASH = '#google_vignette';
 
+// How long after replacing a lingering #google_vignette entry to absorb a late history.back() from the ad.
+export const LATE_BACK_MS = 3000;
+
 // A reload or restored tab can bring #google_vignette back with no ad up; strip it before routing.
 if (location.hash === AD_HASH) {
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -13,9 +16,35 @@ const samePath = (a, b) => a.length === b.length && a.every((part, i) => part ==
 
 export const route = $state({ path: parse() });
 
+// If go() had to replace #google_vignette before Google's history.back() landed, that late Back
+// would step onto the screen underneath. Step straight back forward once and keep the new route.
+let lateBack = null;
+
+const clearLateBack = () => {
+  if (!lateBack) return;
+  clearTimeout(lateBack.timer);
+  lateBack = null;
+};
+
 const sync = () => {
   if (location.hash === AD_HASH) return;
   const next = parse();
+  if (lateBack) {
+    if (samePath(next, lateBack.to)) {
+      if (lateBack.restoring) clearLateBack();
+      return;
+    }
+    if (samePath(next, lateBack.from)) {
+      if (!lateBack.restoring) {
+        lateBack.restoring = true;
+        clearTimeout(lateBack.timer);
+        lateBack.timer = setTimeout(clearLateBack, 1000);
+        history.forward();
+      }
+      return;
+    }
+    clearLateBack();
+  }
   if (!samePath(route.path, next)) route.path = next;
 };
 
@@ -26,9 +55,16 @@ addEventListener('popstate', sync);
 // `replace` swaps the current history entry, for a move the player didn't make (Back skips it).
 // Navigating while #google_vignette is still in the address replaces it so Back never lands on it.
 export const go = (path = '', { replace = false } = {}) => {
-  if (replace || location.hash === AD_HASH) history.replaceState(history.state, '', `#/${path}`);
+  clearLateBack();
+  const from = [...route.path];
+  const replacingVignette = location.hash === AD_HASH;
+  if (replace || replacingVignette) history.replaceState(history.state, '', `#/${path}`);
   else location.hash = `/${path}`;
-  sync();
+  const next = parse();
+  if (!samePath(route.path, next)) route.path = next;
+  if (replacingVignette && !samePath(from, next)) {
+    lateBack = { from, to: next, restoring: false, timer: setTimeout(clearLateBack, LATE_BACK_MS) };
+  }
 };
 
 /**

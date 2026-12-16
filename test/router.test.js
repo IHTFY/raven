@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const add = window.addEventListener.bind(window);
+const listeners = [];
+
 async function loadRouter(hash = '') {
   vi.resetModules();
   history.replaceState(null, '', hash ? `/${hash}` : '/');
@@ -9,9 +12,14 @@ async function loadRouter(hash = '') {
 
 beforeEach(() => {
   history.replaceState(null, '', '/');
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    if (type === 'hashchange' || type === 'popstate') listeners.push([type, listener, options]);
+    return add(type, listener, options);
+  });
 });
 
 afterEach(() => {
+  for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -54,6 +62,47 @@ describe('router and #google_vignette', () => {
     expect(replace).toHaveBeenCalledWith(history.state, '', '#/test/def');
     expect(location.hash).toBe('#/test/def');
     expect(route.path).toEqual(['test', 'def']);
+  });
+
+  it('absorbs a late history.back() onto the pre-ad route after replacing #google_vignette', async () => {
+    vi.useFakeTimers();
+    const { go, route } = await loadRouter('#/test/abc');
+    location.hash = 'google_vignette';
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    go('test/def');
+    expect(route.path).toEqual(['test', 'def']);
+
+    // Late Back lands on #/test/abc: keep ['test', 'def'] and step forward once (ignoring queued hashchange).
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'def']);
+
+    // history.forward() lands back on #/test/def and clears the one-shot guard.
+    history.replaceState(null, '', '/#/test/def');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(route.path).toEqual(['test', 'def']);
+
+    // The player's own Back immediately afterward is allowed through.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
+  it('expires the late-Back guard after LATE_BACK_MS if no late Back arrives', async () => {
+    vi.useFakeTimers();
+    const { LATE_BACK_MS, go, route } = await loadRouter('#/test/abc');
+    location.hash = 'google_vignette';
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    go('test/def');
+
+    vi.advanceTimersByTime(LATE_BACK_MS);
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
   });
 });
 
