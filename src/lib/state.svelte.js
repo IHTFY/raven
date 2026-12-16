@@ -454,6 +454,22 @@ export function puzzlesFor(seed) {
   return puzzles;
 }
 
+// The route and the saved work can both change before the error screen's button is tapped.
+function buildFor(kind, record, build) {
+  try {
+    return build();
+  } catch (cause) {
+    const error = new Error('Could not build puzzle', { cause });
+    const { seed, started, count, target, group } = record;
+    error.failed = { kind, seed, started, count, target, group };
+    throw error;
+  }
+}
+
+export function testPuzzles(test, kind = 'test') {
+  return buildFor(kind, test, () => puzzlesFor(test.seed));
+}
+
 let upcoming = randomSeed();
 
 /**
@@ -497,7 +513,7 @@ export function startTest(seed = upcoming) {
   go(`test/${seed}`);
 }
 
-export const scoreOf = (test) => puzzlesFor(test.seed).filter((p, i) => test.answers[i] === p.answer).length;
+export const scoreOf = (test) => testPuzzles(test).filter((p, i) => test.answers[i] === p.answer).length;
 
 export const isRunning = (test) => test && !test.finished;
 
@@ -570,7 +586,7 @@ export function finishTest() {
   if (!sameAttempt(test, mine)) return false;
   if (test.finished) return true;
   test.finished = Math.min(Date.now(), test.deadline);
-  const puzzles = puzzlesFor(test.seed);
+  const puzzles = testPuzzles(test);
   store.history = [
     {
       seed: test.seed,
@@ -605,11 +621,16 @@ export function expireTest() {
   if (isRunning(store.test) && Date.now() >= store.test.deadline) finishTest();
 }
 
-/** Drop the saved work whose seed can't be built: the practice if that's the screen that failed, the test otherwise. A past result ('history') isn't saved work, so both are kept. */
-export function clearUnbuildable(page) {
-  if (page === 'history') return;
-  if (page === 'practice') store.practice = null;
-  else store.test = null;
+/** Keep past results and any replacement saved since the build failed. */
+export function clearUnbuildable(failed) {
+  if (failed?.kind !== 'test' && failed?.kind !== 'practice') return;
+  // Another tab's save can arrive before its storage event.
+  untrack(sync);
+  if (failed.kind === 'test') {
+    if (sameAttempt(store.test, failed)) store.test = null;
+  } else if (['seed', 'count', 'target', 'group'].every((key) => store.practice?.[key] === failed[key])) {
+    store.practice = null;
+  }
 }
 
 // Practice gets harder after a right answer and easier after a miss.
@@ -620,7 +641,7 @@ export function startPractice() {
   store.practice ??= { seed: randomSeed(), count: 0, target: EASIEST, right: 0, done: 0, choice: null, group: null };
 }
 
-export const practicePuzzle = (p) => generatePuzzle(`${p.seed}/${p.count}`, p.target, p.group);
+export const practicePuzzle = (p) => buildFor('practice', p, () => generatePuzzle(`${p.seed}/${p.count}`, p.target, p.group));
 
 /** Levels 1 to 10 for showing the difficulty. */
 export const levelOf = (target) => 1 + Math.round(((target - EASIEST) / (HARDEST - EASIEST)) * 9);
