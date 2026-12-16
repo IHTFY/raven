@@ -539,6 +539,11 @@ export function secondTap() {
   return {
     /** Whether `button` (the seed it starts, unless named otherwise in `begin`) is showing its warning. */
     confirming,
+    /** Sync with storage and return whether no test is running here or in another tab. */
+    clear() {
+      sync();
+      return attempt() === null;
+    },
     /** Warn, or start the test with `seed` (the next new test when it's left out). Name `button` when two buttons start the same seed. */
     begin(seed, button = seed) {
       // Another tab's save can be in storage before its event reaches this tab.

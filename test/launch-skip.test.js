@@ -242,3 +242,34 @@ it('only skips on a click with no press before it, as a screen reader sends', ()
   expect(animation.finish).toHaveBeenCalled();
   expect(pressed).not.toHaveBeenCalled();
 });
+
+it('strips a leftover #google_vignette hash and still plays the launch on Home', async () => {
+  settle();
+  await vi.waitFor(() => expect(document.getElementById('launch')).toBeNull());
+  sessionStorage.clear();
+  document.body.innerHTML = '<div id="launch"></div><div id="app"></div>';
+  history.replaceState(null, '', '/#google_vignette');
+  (0, eval)(launchScript);
+  expect(location.hash).toBe('');
+  expect(document.documentElement.classList.contains('launching')).toBe(true);
+  animation = { finish: vi.fn(), finished: new Promise((resolve) => (settle = resolve)) };
+  window.launchExit(() => [animation]);
+});
+
+it('still skips the launch for an ordinary hash route', async () => {
+  settle();
+  await vi.waitFor(() => expect(document.getElementById('launch')).toBeNull());
+  sessionStorage.clear();
+  document.body.innerHTML = '<div id="launch"></div><div id="app"></div>';
+  delete window.launchExit;
+  history.replaceState(null, '', '/#/test/abc');
+  try {
+    (0, eval)(launchScript);
+    expect(location.hash).toBe('#/test/abc');
+    expect(document.documentElement.classList.contains('launching')).toBe(false);
+    expect(window.launchExit).toBeUndefined();
+  } finally {
+    history.replaceState(null, '', '/');
+    document.getElementById('launch')?.remove();
+  }
+});

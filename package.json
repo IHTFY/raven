@@ -9,10 +9,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "check": "vitest run && vite build",
     "ghdeploy": "vite build && gh-pages -d dist -t"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "gh-pages": "^6.3.0",
     "happy-dom": "^21.0.4",

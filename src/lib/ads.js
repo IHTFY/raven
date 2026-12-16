@@ -1,4 +1,6 @@
-// The ads on the Results and Home screens and beside the puzzles come from the
+import { afterVignette } from './router.svelte.js';
+
+// The ads on the Results and Home screens, beside the puzzles, and between tests come from the
 // shared IHTFY loader, which ihtfy.com serves for all the games (its source is
 // in the IHTFY/com.ihtfy repo). Nothing ad-related loads before the player's
 // first tap or key press: the loader arrives when a test or practice starts or
@@ -30,11 +32,13 @@ export const noteGameFinished = () => {
  * and, once a game has finished in this tab, Home carry one; the test and
  * practice screens never do on a phone (the rail beside them is `PlayAd`'s). A
  * visitor who may have bought ad-free gets none, and no space is held for it,
- * until the loader has found the token invalid.
+ * until the loader has found the token invalid. Results also skips its box when
+ * a full-screen ad may follow (`breakNext`): one ad at a time.
  */
-export function screenAdSlot(screen) {
+export function screenAdSlot(screen, { breakNext = false } = {}) {
   if (holdsToken()) return null;
-  if (screen === 'results' || (screen === 'home' && gameFinished)) return RESULTS_AD_SLOT;
+  if (screen === 'results' && !breakNext) return RESULTS_AD_SLOT;
+  if (screen === 'home' && gameFinished) return RESULTS_AD_SLOT;
   return null;
 }
 
@@ -144,9 +148,80 @@ export function loadForBuyer() {
 export function showAd(box, key) {
   if (!navigator.onLine) return;
   load().then(
-    () => window.ihtfyAds.show(box, key),
+    () => {
+      // A blocker can answer with an empty script.
+      if (!window.ihtfyAds?.show) return;
+      // First, since AdSense must load with what a full-screen ad needs. Raven has no sound.
+      window.ihtfyAds.prepareBreaks?.({ sound: false });
+      window.ihtfyAds.show(box, key);
+    },
     () => {},
   );
+}
+
+/** Whether a full-screen ad may come before the next test. */
+export const breakDue = () =>
+  !holdsToken() && typeof window.ihtfyAds?.adBreak === 'function' && Boolean(window.ihtfyAds?.breakReady?.());
+
+// An ad blocker can hide the ad once it has started, leaving the game in view and waiting.
+// A press of a game button this long after the start shows that.
+const AD_COVERS_MS = 2000;
+let onBreak = false;
+
+/**
+ * Shows a full-screen ad, if one is ready, and then calls `go`; with none it calls it at once.
+ * `pause` runs as the ad starts and `resume` as it ends. If the player has left by then (`here`
+ * is false), the ad is refused, or `go` is skipped. Until the ad covers the game, the game takes
+ * no clicks. If it turns out not to cover it, the next button pressed ends the wait and does its
+ * own work instead of `go`. Waits for a #google_vignette hash entry to step back before calling
+ * `go`, so Google's late history.back() cannot undo the new route.
+ */
+export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
+  if (onBreak) return;
+  if (!breakDue()) return go();
+  onBreak = true;
+  let over = false;
+  let started;
+  const cleanup = () => {
+    onBreak = false;
+    removeEventListener('click', onClick, { capture: true });
+  };
+  const end = (moveOn = true) => {
+    if (over) return;
+    over = true;
+    if (started !== undefined) resume();
+    if (!moveOn || !here()) return cleanup();
+    afterVignette(() => {
+      cleanup();
+      if (here()) go();
+    });
+  };
+  const onClick = (event) => {
+    const target = event.target;
+    if (!target?.closest?.('#app')) return;
+    // The player went back while Google was answering or while waiting for vignette cleanup.
+    if ((started === undefined || over) && !here()) return;
+    if (over || started === undefined || performance.now() - started < AD_COVERS_MS) {
+      event.stopPropagation();
+      event.preventDefault();
+    } else if (target.closest('button')) end(false);
+  };
+  addEventListener('click', onClick, { capture: true });
+  window.ihtfyAds
+    .adBreak({
+      type: 'next',
+      name: 'next-test',
+      beforeAd() {
+        if (!here()) return false;
+        started = performance.now();
+        pause();
+      },
+      afterAd: () => end(),
+    })
+    .then(
+      () => end(),
+      () => end(),
+    );
 }
 
 // The player's first tap or key press. A link straight to a test or practice,
