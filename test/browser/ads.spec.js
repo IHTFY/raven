@@ -1,0 +1,374 @@
+import { expect, test } from '@playwright/test';
+
+// Stand-in for https://ihtfy.com/ads/v1.js: records calls, fills boxes locally, and simulates
+// full-screen ad breaks including Google's #google_vignette hash lifecycle.
+const loader = (adFree = 'async () => false') => `window.ihtfyAds = {
+  show(box, key) {
+    (window.__calls ??= []).push(['show', key]);
+    const [w, h] = (box.dataset.adSize || '300x250').split('x');
+    const ins = document.createElement('ins');
+    ins.className = 'adsbygoogle';
+    ins.style.cssText = 'display:inline-block;width:' + w + 'px;height:' + h + 'px';
+    box.append(ins);
+  },
+  adFree: ${adFree},
+  prepareBreaks(options) {
+    (window.__calls ??= []).push(['prepareBreaks', options]);
+  },
+  breakReady: () => !!window.__ready,
+  adBreak(options) {
+    window.__ready = false;
+    window.__asked = (window.__asked ?? 0) + 1;
+    window.__lastBreak = { type: options.type, name: options.name };
+    return new Promise((resolve) => {
+      window.__break = {
+        start: () => options.beforeAd?.(),
+        end() {
+          options.afterAd?.();
+          resolve(true);
+        },
+        none: () => resolve(false),
+        // A real Google interstitial sets location.hash = 'google_vignette' as it shows and
+        // calls history.back() as it closes, which may land before or after afterAd().
+        vignette() {
+          location.hash = 'google_vignette';
+        },
+        async closeVignette(backFirst) {
+          if (backFirst) {
+            const landed = new Promise((done) => addEventListener('popstate', done, { once: true }));
+            history.back();
+            await landed;
+            options.afterAd?.();
+            resolve(true);
+          } else {
+            options.afterAd?.();
+            resolve(true);
+            await new Promise((done) => setTimeout(done, 40));
+            const landed = new Promise((done) => addEventListener('popstate', done, { once: true }));
+            history.back();
+            await landed;
+          }
+        },
+      };
+    });
+  },
+};`;
+
+test.use({ serviceWorkers: 'block' });
+
+const withBreaks = (page, adFree) =>
+  page.route('https://ihtfy.com/ads/v1.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: loader(adFree) }),
+  );
+
+const breakDue = (page, ready = true) =>
+  page.evaluate((value) => {
+    window.__ready = value;
+  }, ready);
+
+const breakCall = (page, step, ...args) =>
+  page.evaluate(([name, rest]) => window.__break[name](...rest), [step, args]);
+
+const currentHash = (page) => page.evaluate(() => location.hash);
+
+async function finishRunningTest(page) {
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  await page.getByRole('button', { name: 'All puzzles' }).click();
+  await page.getByRole('button', { name: /Finish/ }).click();
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+}
+
+async function finishTwoTestsReadyForBreak(page) {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  const seed1 = (await currentHash(page)).replace('#/test/', '');
+  await expect(page.locator('.ad-box ins.adsbygoogle')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  await breakDue(page);
+  await finishRunningTest(page);
+  const seed2 = (await currentHash(page)).replace('#/test/', '');
+  expect(seed2).not.toBe(seed1);
+  await expect(page.locator('.ad-box')).toHaveCount(0);
+  return { seed1, seed2 };
+}
+
+test('a full-screen ad may come between two tests, never on top of a results ad', async ({ page }) => {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  await expect(page.locator('.ad-box ins.adsbygoogle')).toHaveCount(1);
+
+  // prepareBreaks runs with sound off before the first display box.
+  const calls = await page.evaluate(() => window.__calls);
+  const prepIndex = calls.findIndex(([name]) => name === 'prepareBreaks');
+  const showIndex = calls.findIndex(([name]) => name === 'show');
+  expect(prepIndex).toBeGreaterThanOrEqual(0);
+  expect(prepIndex).toBeLessThan(showIndex);
+  expect(calls[prepIndex][1]).toEqual({ sound: false });
+
+  // A break that comes due while this screen's own ad is up waits for a later test.
+  await breakDue(page);
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  expect(await page.evaluate(() => window.__asked)).toBeUndefined();
+
+  await finishRunningTest(page);
+  const seed2 = (await currentHash(page)).replace('#/test/', '');
+  await expect(page.locator('.ad-box')).toHaveCount(0);
+
+  const next = page.getByRole('button', { name: 'New test' });
+  await next.click();
+  await breakCall(page, 'start');
+  await expect(next).not.toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+  // No test timer or quiz is running while the ad is up.
+  await expect(page.getByRole('timer')).toHaveCount(0);
+
+  await breakCall(page, 'end');
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const seed3 = (await currentHash(page)).replace('#/test/', '');
+  expect(seed3).not.toBe(seed2);
+  expect(await page.evaluate(() => window.__asked)).toBe(1);
+  expect(await page.evaluate(() => window.__lastBreak)).toEqual({ type: 'next', name: 'next-test' });
+});
+
+for (const backFirst of [false, true]) {
+  test(`closing a #google_vignette ad starts the new test and keeps Back working (${backFirst ? 'Back lands first' : 'Back lands last'})`, async ({
+    page,
+  }) => {
+    const { seed1, seed2 } = await finishTwoTestsReadyForBreak(page);
+
+    // Remember the exact Results DOM node to prove Screens never swaps to Home behind the ad.
+    await page.evaluate(() => {
+      window.__resultsScore = document.querySelector('.score');
+    });
+
+    await page.getByRole('button', { name: 'New test' }).click();
+    await breakCall(page, 'start');
+    await breakCall(page, 'vignette');
+    await expect(page).toHaveURL(/#google_vignette$/);
+    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('.score') === window.__resultsScore)).toBe(true);
+
+    await breakCall(page, 'closeVignette', backFirst);
+    await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+
+    const hashAfter = await currentHash(page);
+    expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
+    expect(hashAfter).not.toBe(`#/test/${seed2}`);
+
+    // A late Back must not undo the new test route.
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+    expect(await currentHash(page)).toBe(hashAfter);
+
+    // Back behaves as it does today: previous test's saved results, then test 1, then Home.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Past tests' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
+    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Raven' })).toBeVisible();
+  });
+}
+
+test('closing a #google_vignette ad with Back starts the new test and keeps history clean', async ({ page }) => {
+  const { seed2 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.evaluate(() => {
+    window.__resultsScore = document.querySelector('.score');
+  });
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+
+  // Phone Back steps off #google_vignette onto Results; the ad then closes and calls afterAd.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  expect(await page.evaluate(() => document.querySelector('.score') === window.__resultsScore)).toBe(true);
+  await breakCall(page, 'end');
+
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const hashAfter = await currentHash(page);
+  expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
+  expect(hashAfter).not.toBe(`#/test/${seed2}`);
+
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+});
+
+test('still starts the new test cleanly if #google_vignette never calls history.back()', async ({ page }) => {
+  const { seed2 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+
+  // Ad ends without calling history.back(); timeout fallback must replace #google_vignette.
+  await breakCall(page, 'end');
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const hashAfter = await currentHash(page);
+  expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
+  expect(hashAfter).not.toBe(`#/test/${seed2}`);
+
+  // Once the late-Back guard window passes, Back skips the replaced #google_vignette entry
+  // and goes straight to test 2's results.
+  await page.waitForTimeout(3200);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+});
+
+test('absorbs a late history.back() arriving after the #google_vignette timeout', async ({ page }) => {
+  const { seed2 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+
+  // Ad ends, timeout fires at 500 ms and starts the new test over #google_vignette.
+  await breakCall(page, 'end');
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const hashAfter = await currentHash(page);
+  expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
+  expect(hashAfter).not.toBe(`#/test/${seed2}`);
+
+  // Remember the exact Quiz DOM node to prove the late Back never flashes Results or remounts Quiz.
+  await page.evaluate(() => {
+    window.__quizGrid = document.querySelector('[aria-label="All puzzles"]');
+  });
+
+  // Google's history.back() arrives late (~250 ms after the fallback replaced the vignette entry).
+  // Wait for both popstates: Google's Back onto test 2, then the router's forward back to test 3.
+  await page.waitForTimeout(250);
+  const visited = await page.evaluate(
+    (expected) =>
+      new Promise((resolve) => {
+        const seen = [];
+        const onPop = () => {
+          seen.push(location.hash);
+          if (seen.length >= 2 && location.hash === expected) {
+            removeEventListener('popstate', onPop);
+            resolve(seen);
+          }
+        };
+        addEventListener('popstate', onPop);
+        history.back();
+      }),
+    hashAfter,
+  );
+  expect(visited).toEqual([`#/test/${seed2}`, hashAfter]);
+
+  // Router kept Quiz mounted on the new test's route without flashing Results.
+  await expect(page).toHaveURL(new RegExp(`${hashAfter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('[aria-label="All puzzles"]') === window.__quizGrid)).toBe(true);
+
+  // The one-shot guard was consumed by Google's late Back, so the player's own Back works right away.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+});
+
+test('leaving Results under a full-screen ad starts no new test when the ad ends', async ({ page }) => {
+  const { seed1 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  // Without a vignette entry (or after stepping past it), Back leaves Results for the earlier entry.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
+  await expect(page.getByRole('button', { name: 'Past tests' })).toBeVisible();
+
+  await breakCall(page, 'end');
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toHaveCount(0);
+});
+
+test('reloading with a leftover #google_vignette strips it and leaves Back working', async ({ page }) => {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.evaluate(() => {
+    location.hash = 'google_vignette';
+  });
+  await page.reload();
+  await expect(page).not.toHaveURL(/#/);
+  await expect(page.getByRole('heading', { name: 'Raven' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Raven' })).toBeVisible();
+});
+
+test('an ad-free buyer gets no display ads and no break requests, from load or mid-session', async ({ page }) => {
+  // Buyer from startup: no display ads, no prepareBreaks, no adBreak.
+  await withBreaks(page, 'async () => true');
+  await page.addInitScript(() => {
+    localStorage.setItem('ihtfy-ad-free', 'buyer-token');
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  await expect(page.locator('.ad-box')).toHaveCount(0);
+  await breakDue(page);
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  expect(await page.evaluate(() => window.__asked)).toBeUndefined();
+  expect(await page.evaluate(() => window.__calls)).toBeUndefined();
+});
+
+test('a mid-session ad-free purchase stops breaks and display ads immediately', async ({ page }) => {
+  await withBreaks(page, 'async () => true');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  await expect(page.locator('.ad-box ins.adsbygoogle')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+
+  // Player buys ad-free in another tab while a break would otherwise be due.
+  await page.evaluate(() => {
+    localStorage.setItem('ihtfy-ad-free', 'buyer-token');
+    window.__ready = true;
+  });
+
+  await finishRunningTest(page);
+  await expect(page.locator('.ad-box')).toHaveCount(0);
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  expect(await page.evaluate(() => window.__asked)).toBeUndefined();
+});
+
+test('Practice never triggers a full-screen ad break', async ({ page }) => {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  await expect(page.locator('.ad-box ins.adsbygoogle')).toHaveCount(1);
+  await breakDue(page);
+
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await expect(page.getByRole('button', { name: 'Option A' })).toBeVisible();
+  await page.getByRole('button', { name: 'Option A' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Option A' })).toBeEnabled();
+  expect(await page.evaluate(() => window.__asked)).toBeUndefined();
+});

@@ -1,6 +1,7 @@
 <script>
-  import { noteGameFinished } from '../ads.js';
-  import { go, shareUrl } from '../router.svelte.js';
+  import { onDestroy } from 'svelte';
+  import { breakDue, breakThen, noteGameFinished } from '../ads.js';
+  import { go, route, shareUrl } from '../router.svelte.js';
   import { duration, shortDate } from '../format.js';
   import { elapsed, prepareTest, testPuzzles, secondTap, store } from '../state.svelte.js';
   import { benchmarkOf } from '../benchmarks.js';
@@ -46,6 +47,30 @@
 
   // Lets Home carry an ad from here on.
   if (!past) noteGameFinished();
+
+  // Check once as these results open: when a full-screen ad is due, skip this screen's own box and
+  // show the break before the next test; otherwise show the box and skip any break that comes due
+  // while these results stay open. Past results get neither.
+  const breakNext = !result && breakDue();
+
+  let alive = true;
+  onDestroy(() => (alive = false));
+  const here = () => {
+    const [page, seed] = route.path;
+    return alive && page === 'test' && (!seed || seed === test.seed) && store.test?.seed === test.seed && store.test?.finished === test.date;
+  };
+
+  function newTest() {
+    if (!breakNext) return restart.begin();
+    // Another tab may have started a test since; skip the break so no ad runs over a running timer.
+    if (!restart.clear()) return here() ? restart.begin() : undefined;
+    breakThen({
+      here,
+      // So no key press reaches the button under the ad.
+      pause: () => document.activeElement?.blur(),
+      go: () => restart.begin(),
+    });
+  }
 
   async function share() {
     const url = shareUrl(test.seed);
@@ -96,13 +121,13 @@
     <p class="muted small">Tap a puzzle to see the answer and why.</p>
 
     <footer>
-      <button class="btn big primary" onclick={() => restart.begin()}>{restart.confirming() ? 'Tap again to start over' : 'New test'}</button>
+      <button class="btn big primary" onclick={newTest}>{restart.confirming() ? 'Tap again to start over' : 'New test'}</button>
       <button class="btn big" onclick={() => go('practice')}>Practice</button>
     </footer>
   </main>
 
-  <!-- One ad per finished test (coming back to these results asks for no new one), 50 px or more from the buttons: beside the results on wide windows, below them on phones. The box keeps its size whether or not an ad fills it. -->
-  {#if !past}<AdBox screen="results" adKey="{test.seed}/{test.date}" />{/if}
+  <!-- One ad per finished test (coming back to these results asks for no new one), 50 px or more from the buttons: beside the results on wide windows, below them on phones. Skipped when a full-screen ad may follow New test. The box keeps its size whether or not an ad fills it. -->
+  {#if !past && !breakNext}<AdBox screen="results" adKey="{test.seed}/{test.date}" />{/if}
 </div>
 
 {#if reviewing != null}

@@ -54,6 +54,8 @@
       (() => {
         const root = document.documentElement;
         try {
+          // A reload or restored tab can bring a leftover full-screen ad mark; strip it before checking the route.
+          if (location.hash === '#google_vignette') history.replaceState(history.state, '', location.pathname + location.search);
           const nav = performance.getEntriesByType('navigation')[0];
           const app = matchMedia('(display-mode: standalone)').matches;
           if (!app || location.hash || nav?.type !== 'navigate' || sessionStorage.getItem('launched')) return;

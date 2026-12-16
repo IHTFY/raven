@@ -43,9 +43,10 @@ afterEach(() => {
 });
 
 describe('screenAdSlot', () => {
-  it('gives Results the results unit', async () => {
+  it('gives Results the results unit unless a full-screen ad is due', async () => {
     const { ads } = await load();
     expect(ads.screenAdSlot('results')).toBe(ads.RESULTS_AD_SLOT);
+    expect(ads.screenAdSlot('results', { breakNext: true })).toBeNull();
   });
 
   it('gives Home a unit only after a game finished in this tab', async () => {
@@ -326,6 +327,60 @@ describe('the screens', () => {
     document.body.innerHTML = '';
     expect(show(Home)).toHaveLength(0);
     expect(document.querySelectorAll('aside')).toHaveLength(0);
+  });
+
+  it('skips the Results display box when a full-screen break is due, and still notes the finished game', async () => {
+    window.ihtfyAds = { show: vi.fn(), breakReady: () => true, adBreak: vi.fn(() => Promise.resolve(false)) };
+    const { Home, Results, state } = await finishedTest();
+    expect(show(Results)).toHaveLength(0);
+    expect(document.querySelectorAll('aside')).toHaveLength(0);
+    svelte.unmount(app);
+    document.body.innerHTML = '';
+    // Home still gets its ad after the finished game.
+    expect(show(Home)).toHaveLength(1);
+    expect(state.store.test.finished).not.toBeNull();
+  });
+
+  it('never asks for a break on New test if Results showed its own display box', async () => {
+    let ready = false;
+    const adBreak = vi.fn(() => Promise.resolve(false));
+    window.ihtfyAds = { show: vi.fn(), breakReady: () => ready, adBreak };
+    const { Results, state } = await finishedTest();
+    expect(show(Results)).toHaveLength(1);
+    // Break comes due while Results is still open: must not stack on top of the display box.
+    ready = true;
+    const next = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'New test');
+    next.click();
+    svelte.flushSync();
+    expect(adBreak).not.toHaveBeenCalled();
+    expect(state.store.test.finished).toBeNull();
+  });
+
+  it('never asks for a break from a past result even when a break is due', async () => {
+    const adBreak = vi.fn(() => Promise.resolve(false));
+    window.ihtfyAds = { show: vi.fn(), breakReady: () => true, adBreak };
+    const { Results, state } = await finishedTest();
+    show(Results, { past: state.store.history[0] });
+    const next = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'New test');
+    next.click();
+    svelte.flushSync();
+    expect(adBreak).not.toHaveBeenCalled();
+    expect(state.store.test.finished).toBeNull();
+  });
+
+  it('never asks for a break if another tab started a running test in storage', async () => {
+    const adBreak = vi.fn(() => Promise.resolve(false));
+    window.ihtfyAds = { show: vi.fn(), breakReady: () => true, adBreak };
+    const { Results, state } = await finishedTest();
+    show(Results);
+    const saved = JSON.parse(localStorage.getItem('raven'));
+    const other = { ...saved.test, seed: 'def', started: Date.now() + 1000, deadline: Date.now() + 600_000, finished: null };
+    localStorage.setItem('raven', JSON.stringify({ ...saved, test: other }));
+    const next = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'New test');
+    next.click();
+    svelte.flushSync();
+    expect(adBreak).not.toHaveBeenCalled();
+    expect(state.store.test.seed).toBe('def');
   });
 });
 

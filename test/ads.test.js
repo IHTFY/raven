@@ -21,9 +21,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   delete window.ihtfyAds;
   localStorage.clear();
+  history.replaceState(null, '', '/');
   // An expiry in the past; happy-dom sometimes keeps an empty cookie after Max-Age=0.
   document.cookie = 'ihtfy-ad-free=; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
@@ -255,5 +257,211 @@ describe('checkPurchase', () => {
     answers[0](false);
     await older;
     expect(holdsToken()).toBe(false);
+  });
+});
+
+describe('full-screen ad breaks', () => {
+  function breakLoader({ ready = true } = {}) {
+    const ads = { calls: [], ready, ask: null, finish: null };
+    window.ihtfyAds = {
+      show: (_, key) => ads.calls.push(key),
+      prepareBreaks: (options) => ads.calls.push(options),
+      breakReady: () => ads.ready,
+      adBreak: (options) => {
+        ads.ask = options;
+        return new Promise((resolve) => (ads.finish = resolve));
+      },
+    };
+    return ads;
+  }
+
+  function game(here = () => true) {
+    const log = [];
+    return {
+      log,
+      here,
+      pause: () => log.push('pause'),
+      resume: () => log.push('resume'),
+      go: () => log.push('go'),
+    };
+  }
+
+  function clickInApp(button = true) {
+    const event = new Event('click', { cancelable: true });
+    const target = { closest: (selector) => (selector === '#app' || button ? {} : null) };
+    Object.defineProperty(event, 'target', { value: target });
+    let received = true;
+    event.stopPropagation = () => (received = false);
+    dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(!received);
+    return received;
+  }
+
+  it('prepares muted full-screen ads before showing the first box', async () => {
+    const ads = breakLoader();
+    const { showAd } = await loadAds();
+    showAd(document.createElement('div'), 'a');
+    added[0].dispatchEvent(new Event('load'));
+    await tick();
+    expect(ads.calls).toEqual([{ sound: false }, 'a']);
+  });
+
+  it('stays quiet when a blocker serves an empty loader script', async () => {
+    const { showAd } = await loadAds();
+    delete window.ihtfyAds;
+    showAd(document.createElement('div'), 'a');
+    added[0].dispatchEvent(new Event('load'));
+    await tick();
+  });
+
+  it("never prepares full-screen ads during a buyer's startup load", async () => {
+    const ads = breakLoader();
+    localStorage.setItem('ihtfy-ad-free', 'token');
+    const { loadForBuyer } = await loadAds();
+    loadForBuyer();
+    added[0].dispatchEvent(new Event('load'));
+    await tick();
+    expect(ads.calls).toEqual([]);
+  });
+
+  it('starts the next test at once with no loader, an older one, or no ad ready', async () => {
+    const { breakDue, breakThen } = await loadAds();
+    for (const loader of [undefined, { show() {} }, { breakReady: () => false, adBreak: () => Promise.resolve(false) }]) {
+      window.ihtfyAds = loader;
+      const g = game();
+      breakThen(g);
+      expect(breakDue()).toBe(false);
+      expect(g.log).toEqual(['go']);
+    }
+  });
+
+  it('never asks for a break when the browser holds an ad-free token', async () => {
+    const ads = breakLoader({ ready: true });
+    const { breakDue, breakThen } = await loadAds();
+    expect(breakDue()).toBe(true);
+    localStorage.setItem('ihtfy-ad-free', 'token');
+    expect(breakDue()).toBe(false);
+    const g = game();
+    breakThen(g);
+    expect(ads.ask).toBeNull();
+    expect(g.log).toEqual(['go']);
+  });
+
+  it('requests a next-test break, pauses, resumes, and moves on once', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    breakThen(g);
+    expect(ads.ask.type).toBe('next');
+    expect(ads.ask.name).toBe('next-test');
+    expect(g.log).toEqual([]);
+    ads.ask.beforeAd();
+    expect(g.log).toEqual(['pause']);
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    expect(g.log).toEqual(['pause', 'resume', 'go']);
+  });
+
+  it('moves on without pausing when no ad shows', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    ads.finish(false);
+    await tick();
+    expect(g.log).toEqual(['go']);
+  });
+
+  it('lets a later button press take over if the ad does not cover the game', async () => {
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    expect(clickInApp()).toBe(false);
+    ads.ask.beforeAd();
+    now = 6900;
+    expect(clickInApp()).toBe(false);
+    now = 7000;
+    clickInApp(false);
+    expect(g.log).toEqual(['pause']);
+    expect(clickInApp(true)).toBe(true);
+    expect(g.log).toEqual(['pause', 'resume']);
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    expect(g.log).toEqual(['pause', 'resume']);
+    ads.ready = false;
+    breakThen(g);
+    expect(g.log).toEqual(['pause', 'resume', 'go']);
+  });
+
+  it('refuses the ad when the player left before beforeAd', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const g = game(() => false);
+    breakThen(g);
+    expect(clickInApp()).toBe(true);
+    expect(ads.ask.beforeAd()).toBe(false);
+    ads.finish(false);
+    await tick();
+    expect(g.log).toEqual([]);
+    expect(clickInApp()).toBe(true);
+  });
+
+  it('waits for #google_vignette to step back after afterAd before calling go', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    history.replaceState(null, '', '/#/test/abc');
+    const g = game();
+    breakThen(g);
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    expect(g.log).toEqual(['pause', 'resume']);
+    // Stray clicks inside #app stay blocked while waiting for history.back() to land.
+    expect(clickInApp()).toBe(false);
+
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(g.log).toEqual(['pause', 'resume', 'go']);
+    expect(clickInApp()).toBe(true);
+  });
+
+  it('skips go if the player navigated away when #google_vignette steps back', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    onResults = false;
+    history.replaceState(null, '', '/');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(g.log).toEqual(['pause', 'resume']);
+  });
+
+  it('still moves on after timeout if #google_vignette never steps back', async () => {
+    vi.useFakeTimers();
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    ads.ask.afterAd();
+    ads.finish(true);
+    expect(g.log).toEqual(['pause', 'resume']);
+    vi.advanceTimersByTime(500);
+    expect(g.log).toEqual(['pause', 'resume', 'go']);
   });
 });
