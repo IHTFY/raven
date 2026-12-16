@@ -460,8 +460,8 @@ function buildFor(kind, record, build) {
     return build();
   } catch (cause) {
     const error = new Error('Could not build puzzle', { cause });
-    const { seed, started, count } = record;
-    error.failed = { kind, seed, started, count };
+    const { seed, started, count, target, group } = record;
+    error.failed = { kind, seed, started, count, target, group };
     throw error;
   }
 }
@@ -628,7 +628,7 @@ export function clearUnbuildable(failed) {
   untrack(sync);
   if (failed.kind === 'test') {
     if (sameAttempt(store.test, failed)) store.test = null;
-  } else if (store.practice?.seed === failed.seed && store.practice.count === failed.count) {
+  } else if (['seed', 'count', 'target', 'group'].every((key) => store.practice?.[key] === failed[key])) {
     store.practice = null;
   }
 }

@@ -417,6 +417,18 @@ describe('a save merges with what storage holds', () => {
     expect(saved()).toMatchObject({ test: retake, practice: next });
   });
 
+  it('keeps a practice puzzle another tab reached at a different difficulty', async () => {
+    const practice = aPractice();
+    localStorage.setItem('raven', whole({ practice }));
+    const tab = await openTab();
+    // The tabs answered the previous puzzle differently, so the same count has a different puzzle.
+    const other = aPractice({ target: practice.target + 0.5, choice: 1 });
+    localStorage.setItem('raven', whole({ practice: other }));
+    tab.clearUnbuildable({ kind: 'practice', ...practice });
+    tab.flushSync();
+    expect(saved().practice).toEqual(other);
+  });
+
   it('takes the practice another tab started after clearing the old one', async () => {
     localStorage.setItem('raven', whole({ practice: aPractice() }));
     const a = await openTab();
