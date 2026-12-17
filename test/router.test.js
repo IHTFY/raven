@@ -5,6 +5,7 @@ const add = window.addEventListener.bind(window);
 const listeners = [];
 
 async function loadRouter(hash = '') {
+  for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.resetModules();
   history.replaceState(null, '', hash ? `/${hash}` : '/');
   return import('../src/lib/router.svelte.js');
@@ -37,14 +38,31 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'abc']);
   });
 
-  it('ignores #google_vignette on hashchange and popstate, keeping the current route', async () => {
-    const { route } = await loadRouter('#/test/abc');
+  it('ignores #google_vignette on hashchange and popstate while an ad break is active', async () => {
+    const { route, setAdBreak } = await loadRouter('#/test/abc');
+    setAdBreak(true);
     expect(route.path).toEqual(['test', 'abc']);
     location.hash = 'google_vignette';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(location.hash).toBe('#google_vignette');
     expect(route.path).toEqual(['test', 'abc']);
+  });
+
+  it('replaces a stale #google_vignette on popstate and hashchange when no ad break is active', async () => {
+    const { route } = await loadRouter('#/test/abc');
+    history.replaceState(null, '', '/?adtest=on#google_vignette');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(location.search).toBe('?adtest=on');
+    expect(location.hash).toBe('#/test/abc');
+    expect(route.path).toEqual(['test', 'abc']);
+
+    const { route: homeRoute } = await loadRouter('');
+    history.replaceState(null, '', '/?adtest=on#google_vignette');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(location.search).toBe('?adtest=on');
+    expect(location.hash).toBe('');
+    expect(homeRoute.path).toEqual([]);
   });
 
   it('updates route on popstate when stepping back to a real route', async () => {
@@ -54,25 +72,36 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual([]);
   });
 
-  it('replaces the current history entry when go() runs over #google_vignette', async () => {
+  it('replaces the current history entry when go() runs over #google_vignette without arming the late-Back guard', async () => {
     const { go, route } = await loadRouter('#/test/abc');
-    location.hash = 'google_vignette';
+    history.replaceState(null, '', '/#google_vignette');
     const replace = vi.spyOn(history, 'replaceState');
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
     go('test/def');
     expect(replace).toHaveBeenCalledWith(history.state, '', '#/test/def');
     expect(location.hash).toBe('#/test/def');
     expect(route.path).toEqual(['test', 'def']);
+
+    // Direct go() outside an afterVignette timeout never arms lateBack.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
   });
 
-  it('absorbs a late history.back() onto the pre-ad route after replacing #google_vignette', async () => {
+  it('absorbs a late history.back() onto the pre-ad route after an afterVignette timeout', async () => {
     vi.useFakeTimers();
-    const { go, route } = await loadRouter('#/test/abc');
-    location.hash = 'google_vignette';
+    const { afterVignette, go, route } = await loadRouter('#/test/abc');
+    history.replaceState(null, '', '/#google_vignette');
     const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
-    go('test/def');
+    const origBack = history.back;
+
+    afterVignette(() => go('test/def'), 500);
+    vi.advanceTimersByTime(500);
     expect(route.path).toEqual(['test', 'def']);
 
-    // Late Back lands on #/test/abc: keep ['test', 'def'] and step forward once (ignoring queued hashchange).
+    // Late programmatic Back lands on #/test/abc: keep ['test', 'def'] and step forward once (ignoring queued hashchange).
+    history.back();
     history.replaceState(null, '', '/#/test/abc');
     window.dispatchEvent(new PopStateEvent('popstate'));
     window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -83,6 +112,7 @@ describe('router and #google_vignette', () => {
     history.replaceState(null, '', '/#/test/def');
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(route.path).toEqual(['test', 'def']);
+    expect(history.back).toBe(origBack);
 
     // The player's own Back immediately afterward is allowed through.
     history.replaceState(null, '', '/#/test/abc');
@@ -91,14 +121,60 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'abc']);
   });
 
+  it('absorbs a late history.go(-1) onto the pre-ad route after an afterVignette timeout', async () => {
+    vi.useFakeTimers();
+    const { afterVignette, go, route } = await loadRouter('#/test/abc');
+    history.replaceState(null, '', '/#google_vignette');
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    const origGo = history.go;
+
+    afterVignette(() => go('test/def'), 500);
+    vi.advanceTimersByTime(500);
+    expect(route.path).toEqual(['test', 'def']);
+
+    history.go(-1);
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'def']);
+
+    history.replaceState(null, '', '/#/test/def');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(history.go).toBe(origGo);
+  });
+
+  it('lets a real user Back press through immediately after an afterVignette timeout', async () => {
+    vi.useFakeTimers();
+    const { afterVignette, go, route } = await loadRouter('#/test/abc');
+    history.replaceState(null, '', '/#google_vignette');
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    const origBack = history.back;
+
+    afterVignette(() => go('test/def'), 500);
+    vi.advanceTimersByTime(500);
+    expect(route.path).toEqual(['test', 'def']);
+
+    // Browser/phone Back fires popstate without invoking window.history.back().
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
+    expect(history.back).toBe(origBack);
+  });
+
   it('expires the late-Back guard after LATE_BACK_MS if no late Back arrives', async () => {
     vi.useFakeTimers();
-    const { LATE_BACK_MS, go, route } = await loadRouter('#/test/abc');
-    location.hash = 'google_vignette';
+    const { LATE_BACK_MS, afterVignette, go, route } = await loadRouter('#/test/abc');
+    history.replaceState(null, '', '/#google_vignette');
     const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
-    go('test/def');
+    const origBack = history.back;
+
+    afterVignette(() => go('test/def'), 500);
+    vi.advanceTimersByTime(500);
 
     vi.advanceTimersByTime(LATE_BACK_MS);
+    expect(history.back).toBe(origBack);
+    history.back();
     history.replaceState(null, '', '/#/test/abc');
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(forward).not.toHaveBeenCalled();

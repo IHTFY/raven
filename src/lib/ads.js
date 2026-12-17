@@ -1,4 +1,4 @@
-import { afterVignette } from './router.svelte.js';
+import { afterVignette, setAdBreak } from './router.svelte.js';
 
 // The ads on the Results and Home screens, beside the puzzles, and between tests come from the
 // shared IHTFY loader, which ihtfy.com serves for all the games (its source is
@@ -196,10 +196,12 @@ export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
   if (onBreak) return;
   if (!breakDue()) return go();
   onBreak = true;
+  setAdBreak(true);
   let over = false;
   let started;
   const cleanup = (deferWaiters = false) => {
     onBreak = false;
+    setAdBreak(false);
     removeEventListener('click', onClick, { capture: true });
     if (deferWaiters) setTimeout(flushWaiters, 0);
     else flushWaiters();
