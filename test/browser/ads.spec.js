@@ -372,3 +372,61 @@ test('Practice never triggers a full-screen ad break', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Option A' })).toBeEnabled();
   expect(await page.evaluate(() => window.__asked)).toBeUndefined();
 });
+
+test('leaving Results via Back after beforeAd() does not swallow clicks on the destination screen', async ({ page }) => {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  const seed1 = page.url().match(/#\/test\/([^/]+)$/)?.[1];
+  expect(seed1).toBeTruthy();
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  await breakDue(page);
+  await finishRunningTest(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
+
+  // Immediately click Practice on the destination screen (well within AD_COVERS_MS).
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await expect(page).toHaveURL(/#\/practice$/);
+  await expect(page.getByRole('button', { name: 'Option A' })).toBeVisible();
+});
+
+test('another tab starting a new test during a >3 s full-screen ad stays on the new test when the ad closes', async ({ page, context }) => {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  await page.getByRole('button', { name: 'New test' }).click();
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  await breakDue(page);
+  await finishRunningTest(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await page.evaluate(() => {
+    location.hash = 'google_vignette';
+  });
+  await breakCall(page, 'start');
+
+  // Tab B starts a new test while Tab A's full-screen ad is showing.
+  const tabB = await context.newPage();
+  await withBreaks(tabB);
+  await tabB.goto('/');
+  await tabB.getByRole('button', { name: 'Take the test' }).click();
+  await expect(tabB.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const seed3 = tabB.url().match(/#\/test\/([^/]+)$/)?.[1];
+  expect(seed3).toBeTruthy();
+
+  // Wait > 3 s (past LATE_BACK_MS) while the ad is still showing, then close with afterAd + history.back().
+  await page.waitForTimeout(3200);
+  await breakCall(page, 'end');
+  await page.evaluate(() => history.back());
+
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed3}$`));
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  await tabB.close();
+});

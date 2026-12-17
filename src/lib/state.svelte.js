@@ -3,6 +3,7 @@
  * a seed always rebuilds the same ones.
  */
 
+import { afterBreak } from './ads.js';
 import { EASIEST, GENERATOR, GROUPS, HARDEST, TEST_LENGTH, generatePuzzle, testBuilder } from './engine/generate.js';
 import { isSeed, randomSeed } from './engine/rng.js';
 import { go, route } from './router.svelte.js';
@@ -345,9 +346,17 @@ function sync(heard) {
   };
   for (const [key, value] of Object.entries(shown)) if (value !== mine[key] && !same(value, mine[key])) store[key] = value;
   // A test this tab had on screen, replaced by another tab's new one, hands its route over: the old seed would read as a shared test.
+  // While a full-screen ad is showing, defer the handoff until the break and its #google_vignette entry clear.
   if (mine.test && shown.test && shown.test.seed !== mine.test.seed) {
     const [page, seed] = untrack(() => route.path);
-    if (page === 'test' && seed === mine.test.seed) go(`test/${shown.test.seed}`, { replace: true });
+    if (page === 'test' && seed === mine.test.seed) {
+      afterBreak(() => {
+        const [p, s] = untrack(() => route.path);
+        if (p === 'test' && s === seed && store.test && store.test.seed !== seed) {
+          go(`test/${store.test.seed}`, { replace: true });
+        }
+      });
+    }
   }
 
   let stored = { ...shown, test: test.stored };

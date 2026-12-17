@@ -167,6 +167,22 @@ export const breakDue = () =>
 // A press of a game button this long after the start shows that.
 const AD_COVERS_MS = 2000;
 let onBreak = false;
+let breakWaiters = [];
+
+const flushWaiters = () => {
+  if (onBreak) return;
+  const waiters = breakWaiters.splice(0);
+  if (!waiters.length) return;
+  afterVignette(() => {
+    for (const fn of waiters) fn();
+  });
+};
+
+/** Runs `fn` once no full-screen ad break or #google_vignette entry is active, or right away when neither is. */
+export function afterBreak(fn) {
+  if (!onBreak) return afterVignette(fn);
+  breakWaiters.push(fn);
+}
 
 /**
  * Shows a full-screen ad, if one is ready, and then calls `go`; with none it calls it at once.
@@ -182,15 +198,17 @@ export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
   onBreak = true;
   let over = false;
   let started;
-  const cleanup = () => {
+  const cleanup = (deferWaiters = false) => {
     onBreak = false;
     removeEventListener('click', onClick, { capture: true });
+    if (deferWaiters) setTimeout(flushWaiters, 0);
+    else flushWaiters();
   };
   const end = (moveOn = true) => {
     if (over) return;
     over = true;
     if (started !== undefined) resume();
-    if (!moveOn || !here()) return cleanup();
+    if (!moveOn || !here()) return cleanup(!moveOn);
     afterVignette(() => {
       cleanup();
       if (here()) go();
@@ -199,8 +217,11 @@ export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
   const onClick = (event) => {
     const target = event.target;
     if (!target?.closest?.('#app')) return;
-    // The player went back while Google was answering or while waiting for vignette cleanup.
-    if ((started === undefined || over) && !here()) return;
+    // The player left Results while Google was answering, while the ad was up, or while waiting for vignette cleanup.
+    if (!here()) {
+      if (started !== undefined && !over) end(false);
+      return;
+    }
     if (over || started === undefined || performance.now() - started < AD_COVERS_MS) {
       event.stopPropagation();
       event.preventDefault();

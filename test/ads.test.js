@@ -464,4 +464,61 @@ describe('full-screen ad breaks', () => {
     vi.advanceTimersByTime(500);
     expect(g.log).toEqual(['pause', 'resume', 'go']);
   });
+
+  it('lets clicks on the destination screen through at once after leaving Results mid-ad', async () => {
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    ads.ask.beforeAd();
+    expect(clickInApp()).toBe(false);
+
+    // Player leaves Results before AD_COVERS_MS has passed; clicks on the new screen work at once.
+    onResults = false;
+    now = 5100;
+    expect(clickInApp()).toBe(true);
+    expect(g.log).toEqual(['pause', 'resume']);
+    // Another click immediately afterward also passes through, and late afterAd does not call go().
+    expect(clickInApp()).toBe(true);
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    expect(g.log).toEqual(['pause', 'resume']);
+  });
+
+  it('runs afterBreak right away when idle, or waits for break and #google_vignette to clear', async () => {
+    const ads = breakLoader();
+    const { afterBreak, breakThen } = await loadAds();
+    history.replaceState(null, '', '/#/test/abc');
+
+    const immediate = vi.fn();
+    afterBreak(immediate);
+    expect(immediate).toHaveBeenCalledTimes(1);
+
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+
+    const deferred = vi.fn();
+    afterBreak(deferred);
+    expect(deferred).not.toHaveBeenCalled();
+
+    // Another tab replaces the test (so here() turns false) while the ad is still showing.
+    onResults = false;
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    expect(deferred).not.toHaveBeenCalled();
+
+    // Once Google steps Back off #google_vignette, the deferred handoff runs.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(deferred).toHaveBeenCalledTimes(1);
+    expect(g.log).toEqual(['pause', 'resume']);
+  });
 });
