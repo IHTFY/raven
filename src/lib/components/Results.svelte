@@ -203,6 +203,7 @@
 
   .parts {
     align-self: stretch;
+    container-type: inline-size;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 14px;
@@ -218,8 +219,8 @@
     font-size: 0.85rem;
   }
 
-  /* The label and the count don't fit side by side on a narrow phone. */
-  @media (max-width: 351px) {
+  /* The label and the count don't fit side by side on a narrow phone, or with larger text. Measured in the text's size: 320 px at 16 px text. */
+  @container (width < 20em) {
     .part {
       flex-direction: column;
       align-items: center;
