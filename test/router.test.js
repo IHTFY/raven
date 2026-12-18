@@ -180,6 +180,52 @@ describe('router and #google_vignette', () => {
     expect(forward).not.toHaveBeenCalled();
     expect(route.path).toEqual(['test', 'abc']);
   });
+
+  it('absorbs a history.back() called just before the afterVignette timeout whose popstate lands after it', async () => {
+    vi.useFakeTimers();
+    const { afterVignette, go, route } = await loadRouter('#/test/abc');
+    history.replaceState(null, '', '/#google_vignette');
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    const origBack = history.back;
+
+    afterVignette(() => go('test/def'), 500);
+    // Google calls history.back() at 490 ms, but the browser traversal lands after the 500 ms fallback.
+    vi.advanceTimersByTime(490);
+    history.back();
+    vi.advanceTimersByTime(10);
+    expect(route.path).toEqual(['test', 'def']);
+
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'def']);
+
+    history.replaceState(null, '', '/#/test/def');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(history.back).toBe(origBack);
+  });
+
+  it('restores history wrappers when afterVignette settles without arming lateBack', async () => {
+    vi.useFakeTimers();
+    const { afterVignette } = await loadRouter('#/test/abc');
+    const origBack = history.back;
+    const origGo = history.go;
+
+    // Settled before timeout.
+    history.replaceState(null, '', '/#google_vignette');
+    afterVignette(() => {}, 500);
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(history.back).toBe(origBack);
+    expect(history.go).toBe(origGo);
+
+    // Timed out without calling go().
+    history.replaceState(null, '', '/#google_vignette');
+    afterVignette(() => {}, 500);
+    vi.advanceTimersByTime(500);
+    expect(history.back).toBe(origBack);
+    expect(history.go).toBe(origGo);
+  });
 });
 
 describe('afterVignette', () => {

@@ -28,17 +28,29 @@ export const setAdBreak = (active) => {
 };
 
 // If go() had to replace #google_vignette during an afterVignette timeout before Google's history.back() landed,
-// that late programmatic Back would step onto the screen underneath. Watch history.back()/go(-1) so only a script
-// Back is bounced forward once while a real user Back press navigates normally.
+// that late programmatic Back would step onto the screen underneath. Watch history.back()/go(-1) while waiting
+// in afterVignette and during the lateBack window so only a script Back is bounced forward once while a real
+// user Back press navigates normally.
 let lateBack = null;
 let restoreHistory = null;
+let pendingScriptBack = false;
+let pendingScriptTimer = null;
+
+const stopWatchingIfIdle = () => {
+  if (!lateBack && !vignetteWaiters && !inVignetteFallback) {
+    clearTimeout(pendingScriptTimer);
+    pendingScriptTimer = null;
+    pendingScriptBack = false;
+    restoreHistory?.();
+  }
+};
 
 const clearLateBack = () => {
   if (!lateBack) return;
   clearTimeout(lateBack.timer);
   clearTimeout(lateBack.scriptTimer);
   lateBack = null;
-  restoreHistory?.();
+  stopWatchingIfIdle();
 };
 
 const watchScriptBack = () => {
@@ -48,11 +60,21 @@ const watchScriptBack = () => {
   const origBack = history.back;
   const origGo = history.go;
   const mark = () => {
-    if (!lateBack || lateBack.restoring) return;
-    lateBack.scriptBack = true;
-    clearTimeout(lateBack.scriptTimer);
-    lateBack.scriptTimer = setTimeout(() => {
-      if (lateBack) lateBack.scriptBack = false;
+    if (lateBack) {
+      if (lateBack.restoring) return;
+      lateBack.scriptBack = true;
+      clearTimeout(lateBack.scriptTimer);
+      lateBack.scriptTimer = setTimeout(() => {
+        if (lateBack) lateBack.scriptBack = false;
+      }, 1000);
+      return;
+    }
+    if (!vignetteWaiters) return;
+    pendingScriptBack = true;
+    clearTimeout(pendingScriptTimer);
+    pendingScriptTimer = setTimeout(() => {
+      pendingScriptBack = false;
+      pendingScriptTimer = null;
     }, 1000);
   };
   const wrappedBack = function back(...args) {
@@ -127,7 +149,22 @@ export const go = (path = '', { replace = false } = {}) => {
   const next = parse();
   if (!samePath(route.path, next)) route.path = next;
   if (inVignetteFallback && replacingVignette && !samePath(from, next)) {
-    lateBack = { from, to: next, restoring: false, scriptBack: false, scriptTimer: null, timer: setTimeout(clearLateBack, LATE_BACK_MS) };
+    const hadScriptBack = pendingScriptBack;
+    clearTimeout(pendingScriptTimer);
+    pendingScriptTimer = null;
+    pendingScriptBack = false;
+    lateBack = {
+      from,
+      to: next,
+      restoring: false,
+      scriptBack: hadScriptBack,
+      scriptTimer: hadScriptBack
+        ? setTimeout(() => {
+            if (lateBack) lateBack.scriptBack = false;
+          }, 1000)
+        : null,
+      timer: setTimeout(clearLateBack, LATE_BACK_MS),
+    };
     watchScriptBack();
   }
 };
@@ -141,6 +178,7 @@ export function afterVignette(fn, timeoutMs = 500) {
   let done = false;
   let settleTimer;
   vignetteWaiters += 1;
+  watchScriptBack();
   const finish = (timedOut = false) => {
     if (done) return;
     done = true;
@@ -149,13 +187,17 @@ export function afterVignette(fn, timeoutMs = 500) {
     clearTimeout(settleTimer);
     removeEventListener('hashchange', onHash);
     removeEventListener('popstate', onPop);
-    if (!timedOut) return fn();
+    if (!timedOut) {
+      stopWatchingIfIdle();
+      return fn();
+    }
     const prev = inVignetteFallback;
     inVignetteFallback = true;
     try {
       fn();
     } finally {
       inVignetteFallback = prev;
+      stopWatchingIfIdle();
     }
   };
   const onHash = () => {
