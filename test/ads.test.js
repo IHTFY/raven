@@ -2,8 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let added;
+const add = window.addEventListener.bind(window);
+const listeners = [];
 
 async function loadAds() {
+  for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.resetModules();
   return import('../src/lib/ads.js');
 }
@@ -12,6 +15,10 @@ const tick = () => new Promise((resolve) => setTimeout(resolve));
 
 beforeEach(() => {
   added = [];
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    if (type === 'hashchange' || type === 'popstate') listeners.push([type, listener, options]);
+    return add(type, listener, options);
+  });
   // Record script tags instead of fetching them.
   vi.spyOn(document.head, 'appendChild').mockImplementation((el) => {
     added.push(el);
@@ -21,6 +28,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.useRealTimers();
   vi.restoreAllMocks();
   delete window.ihtfyAds;

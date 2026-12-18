@@ -285,6 +285,67 @@ test('absorbs a late history.back() arriving after the #google_vignette timeout'
   await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
 });
 
+test('lets a real Back press return to Results immediately after the #google_vignette timeout', async ({ page }) => {
+  const { seed2 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+
+  // Ad ends without calling history.back(); timeout fallback starts the new test over #google_vignette.
+  await breakCall(page, 'end');
+  await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
+  const hashAfter = await currentHash(page);
+  expect(hashAfter).toMatch(/^#\/test\/[a-z0-9]+$/i);
+  expect(hashAfter).not.toBe(`#/test/${seed2}`);
+
+  // A real user Back press right away (within the 3 s late-Back window) returns straight to Results.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+});
+
+test('stepping Forward onto a stale #google_vignette strips it and does not swallow the next Back press', async ({ page }) => {
+  const { seed1, seed2 } = await finishTwoTestsReadyForBreak(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+
+  // Leave Results under #google_vignette via Back twice so #google_vignette stays in forward history.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
+  await expect(page.getByRole('button', { name: 'Past tests' })).toBeVisible();
+
+  // Ad finishes while off Results, ending the ad break without overwriting forward history.
+  await breakCall(page, 'end');
+
+  // Step Forward onto Results, then onto the stale #google_vignette entry: router strips the stale hash.
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+
+  // Tapping Practice and immediately pressing Back returns to Results without bouncing forward.
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await expect(page).toHaveURL(/#\/practice$/);
+  await expect(page.getByRole('button', { name: 'Option A' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+  await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+});
+
 test('leaving Results under a full-screen ad starts no new test when the ad ends', async ({ page }) => {
   const { seed1 } = await finishTwoTestsReadyForBreak(page);
 
@@ -305,7 +366,7 @@ test('reloading with a leftover #google_vignette strips it and leaves Back worki
   await withBreaks(page);
   await page.goto('/');
   await page.evaluate(() => {
-    location.hash = 'google_vignette';
+    history.replaceState(null, '', '/#google_vignette');
   });
   await page.reload();
   await expect(page).not.toHaveURL(/#/);
