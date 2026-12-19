@@ -272,16 +272,23 @@ function mergeTest(mine, theirs, results) {
   return { shown: stored === mine || stays ? mine : theirs, stored };
 }
 
+/** What builds a practice puzzle: the same key builds the same puzzle. */
+const puzzleKey = (p) => p && JSON.stringify([p.seed, p.count, p.target, p.group]);
+
 /** One practice session from this tab's and storage's. */
 function mergePractice(mine, theirs) {
   const before = base.practice;
   if (same(theirs, before)) return mine;
   if (same(mine, before)) return theirs;
-  // Both changed. A session cleared in one tab stays cleared, and one started since replaces the old one.
-  const isNew = (p) => p !== null && p.seed !== before?.seed;
-  if (!mine || !theirs || mine.seed !== theirs.seed) {
+  // Both changed. A puzzle cleared in one tab stays cleared, but a different puzzle the other tab has gone on to since stays.
+  if (!mine || !theirs) {
+    const other = mine ?? theirs;
+    return other && puzzleKey(other) !== puzzleKey(before) ? other : null;
+  }
+  // A session started since replaces the old one.
+  if (mine.seed !== theirs.seed) {
+    const isNew = (p) => p.seed !== before?.seed;
     if (isNew(mine) !== isNew(theirs)) return isNew(mine) ? mine : theirs;
-    if (!mine || !theirs) return null;
     // Two sessions started at once: every tab keeps the same one.
     return mine.done > theirs.done || (mine.done === theirs.done && mine.seed > theirs.seed) ? mine : theirs;
   }
@@ -599,8 +606,9 @@ export function finishTest() {
   const test = store.test;
   if (!sameAttempt(test, mine)) return false;
   if (test.finished) return true;
-  test.finished = Math.min(Date.now(), test.deadline);
+  // Built first: a test that can't be built stays unfinished, rather than saved as finished with no result.
   const puzzles = testPuzzles(test);
+  test.finished = Math.min(Date.now(), test.deadline);
   store.history = [
     {
       seed: test.seed,
