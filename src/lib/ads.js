@@ -224,6 +224,8 @@ export function breakThen({ here, onScreen = here, pause = () => {}, resume = ()
     if (over) return;
     over = true;
     if (started !== undefined) resume();
+    // Ended before the ad started: a late beforeAd() refuses it, so no ad can come.
+    else release();
     if (!moveOn || !here()) return cleanup(!moveOn);
     afterVignette(() => {
       cleanup();
@@ -232,9 +234,7 @@ export function breakThen({ here, onScreen = here, pause = () => {}, resume = ()
   };
   // No answer yet: stop waiting, and a late beforeAd() refuses the ad.
   asking = setTimeout(() => {
-    if (started !== undefined) return;
-    end(false);
-    release();
+    if (started === undefined) end(false);
   }, ASK_MS);
   // The player left with Back, or a link, before the ad started or while it hid.
   const onMove = () => {

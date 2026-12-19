@@ -23,6 +23,9 @@ afterEach(() => {
   for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // Each test loads a fresh router; one left watching must not hand its wrappers to the next.
+  delete history.back;
+  delete history.go;
 });
 
 describe('router and #google_vignette', () => {
@@ -211,6 +214,49 @@ describe('router and #google_vignette', () => {
     history.replaceState(null, '', '/#/practice');
     window.dispatchEvent(new PopStateEvent('popstate'));
     // A real Back afterward works.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
+  it('takes a pushed move while the ad’s Back is on its way as the new screen, without stepping Forward', async () => {
+    vi.useFakeTimers();
+    const { go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    go('practice');
+    // A second press pushes a new entry; its hashchange is not the ad's Back landing.
+    go('test/xyz');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'xyz']);
+    // A real Back afterward works.
+    history.replaceState(null, '', '/#/practice');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['practice']);
+  });
+
+  it('drops a pending step Forward once a new move is pushed, so the next real Back works', async () => {
+    vi.useFakeTimers();
+    const { go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    go('practice');
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    // A press before the step Forward lands.
+    go('test/xyz');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(route.path).toEqual(['test', 'xyz']);
     history.replaceState(null, '', '/#/test/abc');
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(forward).toHaveBeenCalledTimes(1);

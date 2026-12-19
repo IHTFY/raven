@@ -16,7 +16,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve));
 beforeEach(() => {
   added = [];
   vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
-    if (type === 'hashchange' || type === 'popstate') listeners.push([type, listener, options]);
+    if (type === 'hashchange' || type === 'popstate' || type === 'click') listeners.push([type, listener, options]);
     return add(type, listener, options);
   });
   // Record script tags instead of fetching them.
@@ -31,6 +31,9 @@ afterEach(() => {
   for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // A break left unfinished keeps the router's history.back()/go() wrappers.
+  delete history.back;
+  delete history.go;
   delete window.ihtfyAds;
   localStorage.clear();
   history.replaceState(null, '', '/');
@@ -573,7 +576,10 @@ describe('full-screen ad breaks', () => {
     breakThen(g);
     localStorage.setItem('ihtfy-ad-free', 'token');
     expect(ads.ask.beforeAd()).toBe(false);
-    expect(g.log).toEqual([]);
+    ads.finish(false);
+    await tick();
+    expect(g.log).toEqual(['go']);
+    expect(clickInApp()).toBe(true);
   });
 
   it('releases waiting handoffs when the player leaves with Back before the ad starts', async () => {
@@ -584,10 +590,13 @@ describe('full-screen ad breaks', () => {
     breakThen(g);
     const fn = vi.fn();
     afterBreak(fn);
+    expect(Object.hasOwn(history, 'back')).toBe(true);
     onResults = false;
     window.dispatchEvent(new PopStateEvent('popstate'));
     await tick();
     expect(fn).toHaveBeenCalledTimes(1);
+    // The loader has not answered, but no ad can come now: the router stops watching for its Back.
+    expect(Object.hasOwn(history, 'back')).toBe(false);
     expect(ads.ask.beforeAd()).toBe(false);
     ads.finish(false);
     await tick();
@@ -610,8 +619,9 @@ describe('full-screen ad breaks', () => {
     now = 6000;
     expect(clickInApp(false)).toBe(false);
     expect(clickInApp(true)).toBe(false);
+    // Past the time an ad covers the page, a tap off a button goes through and ends nothing.
     now = 8000;
-    expect(clickInApp(false)).toBe(false);
+    expect(clickInApp(false)).toBe(true);
     expect(handoff).not.toHaveBeenCalled();
     ads.ask.afterAd();
     ads.finish(true);

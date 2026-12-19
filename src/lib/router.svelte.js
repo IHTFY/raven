@@ -118,7 +118,7 @@ export const setAdBreak = (active) => {
   stopWatchingIfIdle();
 };
 
-const sync = () => {
+const sync = (event) => {
   if (location.hash === AD_HASH) {
     // Stepping Forward onto an old #google_vignette entry: show the screen it came from, and let
     // the next move reuse the entry.
@@ -126,7 +126,8 @@ const sync = () => {
     return;
   }
   const next = parse();
-  if (pendingBack) {
+  // Only a step through history can be the ad's Back landing, not go() setting the hash.
+  if (pendingBack && event?.type === 'popstate') {
     const { to } = pendingBack;
     clearPendingBack();
     if (to && !samePath(next, to)) {
@@ -156,7 +157,12 @@ export const go = (path = '', { replace = false } = {}) => {
   } else location.hash = `/${path}`;
   const next = parse();
   if (!samePath(route.path, next)) route.path = next;
-  if (!replacingVignette) return;
+  if (!replacingVignette) {
+    // A new move supersedes any step back onto an earlier screen.
+    clearPendingBack();
+    clearBounce();
+    return;
+  }
   if (pendingBack) pendingBack.to = next;
   watchScriptBack();
   guard ??= { timer: null };
