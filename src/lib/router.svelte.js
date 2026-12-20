@@ -56,10 +56,14 @@ const clearPendingBack = () => {
   stopWatchingIfIdle();
 };
 
-const timePendingBack = () => {
-  if (!pendingBack) return;
+const expirePendingBackIn = (ms) => {
   clearTimeout(pendingBack.timer);
-  pendingBack.timer = setTimeout(clearPendingBack, adBreakActive || vignetteWaiters ? LOST_BACK_MS : LATE_BACK_MS);
+  pendingBack.due = Date.now() + ms;
+  pendingBack.timer = setTimeout(clearPendingBack, ms);
+};
+
+const timePendingBack = () => {
+  if (pendingBack) expirePendingBackIn(adBreakActive || vignetteWaiters ? LOST_BACK_MS : LATE_BACK_MS);
 };
 
 const clearBounce = () => {
@@ -93,17 +97,17 @@ const watchScriptBack = () => {
     const earlier = pendingBack;
     if (location.hash === AD_HASH) {
       clearTimeout(pendingBack?.timer);
-      record = pendingBack = { to: null, timer: null };
+      record = pendingBack = { to: null, timer: null, due: 0 };
       timePendingBack();
     } else if (guard) return;
     try {
       return step.apply(self, args);
     } catch (error) {
-      // This Back never left, so only an earlier one can still be on its way.
+      // This Back never left, so only an earlier one can still be on its way, due when it was before.
       if (record && pendingBack === record) {
         clearTimeout(record.timer);
         pendingBack = earlier;
-        if (earlier) timePendingBack();
+        if (earlier) expirePendingBackIn(Math.max(0, earlier.due - Date.now()));
         else stopWatchingIfIdle();
       }
       throw error;
