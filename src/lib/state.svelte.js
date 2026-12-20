@@ -355,11 +355,12 @@ function sync(heard) {
   // A test this tab had on screen, replaced by another tab's new one, hands its route over: the old seed would read as a shared test.
   // While a full-screen ad is showing, defer the handoff until the break and its #google_vignette entry clear.
   if (mine.test && shown.test && shown.test.seed !== mine.test.seed) {
-    const [page, seed] = untrack(() => route.path);
+    const at = untrack(() => route.path);
+    const [page, seed] = at;
     if (page === 'test' && seed === mine.test.seed) {
+      // Only if the route has not moved since: a step away and back, even to this test, cancels it.
       afterBreak(() => {
-        const [p, s] = untrack(() => route.path);
-        if (p === 'test' && s === seed && store.test && store.test.seed !== seed) {
+        if (untrack(() => route.path) === at && store.test && store.test.seed !== seed) {
           go(`test/${store.test.seed}`, { replace: true });
         }
       });

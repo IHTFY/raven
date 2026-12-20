@@ -3,7 +3,7 @@
 // A full-screen ad adds #google_vignette to the address while it shows and steps Back off it as it closes.
 export const AD_HASH = '#google_vignette';
 
-// How long after replacing a lingering #google_vignette entry to absorb a late history.back() from the ad.
+// How long after an ad break to drop a late history.back() from the ad, once its entry has been replaced.
 export const LATE_BACK_MS = 3000;
 
 // A reload or restored tab can bring #google_vignette back with no ad up; strip it before routing.
@@ -20,37 +20,53 @@ const routeHash = () => (route.path.length ? `#/${route.path.join('/')}` : locat
 
 let adBreakActive = false;
 let vignetteWaiters = 0;
-let inVignetteFallback = false;
 
-/** Notes whether a full-screen ad break is active, so stale #google_vignette history entries can be stripped. */
-export const setAdBreak = (active) => {
-  adBreakActive = Boolean(active);
-};
-
-// If go() had to replace #google_vignette during an afterVignette timeout before Google's history.back() landed,
-// that late programmatic Back would step onto the screen underneath. Watch history.back()/go(-1) while waiting
-// in afterVignette and during the lateBack window so only a script Back is bounced forward once while a real
-// user Back press navigates normally.
-let lateBack = null;
+// Google's ad pushes #google_vignette and steps Back off it as it closes. Its Back can come late, after
+// the game has already moved on, and would then undo the move. Two rules keep it from doing that:
+// - While a script Back off #google_vignette is still on its way (`pendingBack`), afterVignette keeps
+//   waiting for it. If go() has to replace the entry anyway, the Back lands on the screen underneath,
+//   and the router steps Forward again at once (`bounce`).
+// - Once go() has replaced a #google_vignette entry, any later script Back (history.back() or go(-1))
+//   is dropped until LATE_BACK_MS after the break ends (`guard`). The player's own Back presses don't
+//   call those functions, so they always work.
+let pendingBack = null;
+let bounce = null;
+let guard = null;
 let restoreHistory = null;
-let pendingScriptBack = false;
-let pendingScriptTimer = null;
+
+// Marks a history entry that was a stale #google_vignette, so the next go() reuses it instead of
+// leaving two entries for the same screen.
+const REUSE = 'ravenStaleAdEntry';
 
 const stopWatchingIfIdle = () => {
-  if (!lateBack && !vignetteWaiters && !inVignetteFallback) {
-    clearTimeout(pendingScriptTimer);
-    pendingScriptTimer = null;
-    pendingScriptBack = false;
-    restoreHistory?.();
-  }
+  if (!adBreakActive && !vignetteWaiters && !pendingBack && !bounce && !guard) restoreHistory?.();
 };
 
-const clearLateBack = () => {
-  if (!lateBack) return;
-  clearTimeout(lateBack.timer);
-  clearTimeout(lateBack.scriptTimer);
-  lateBack = null;
+const clearPendingBack = () => {
+  if (!pendingBack) return;
+  clearTimeout(pendingBack.timer);
+  pendingBack = null;
   stopWatchingIfIdle();
+};
+
+const clearBounce = () => {
+  if (!bounce) return;
+  clearTimeout(bounce.timer);
+  bounce = null;
+  stopWatchingIfIdle();
+};
+
+const clearGuard = () => {
+  if (!guard) return;
+  clearTimeout(guard.timer);
+  guard = null;
+  stopWatchingIfIdle();
+};
+
+// The guard lasts until LATE_BACK_MS after the later of its arming and the end of the break.
+const timeGuard = () => {
+  clearTimeout(guard.timer);
+  guard.timer = adBreakActive ? null : setTimeout(clearGuard, LATE_BACK_MS);
 };
 
 const watchScriptBack = () => {
@@ -59,31 +75,20 @@ const watchScriptBack = () => {
   const origGoDesc = Object.getOwnPropertyDescriptor(history, 'go');
   const origBack = history.back;
   const origGo = history.go;
-  const mark = () => {
-    if (lateBack) {
-      if (lateBack.restoring) return;
-      lateBack.scriptBack = true;
-      clearTimeout(lateBack.scriptTimer);
-      lateBack.scriptTimer = setTimeout(() => {
-        if (lateBack) lateBack.scriptBack = false;
-      }, 1000);
-      return;
+  // Returns whether the Back may go ahead.
+  const scriptBack = () => {
+    if (location.hash === AD_HASH) {
+      clearTimeout(pendingBack?.timer);
+      pendingBack = { to: null, timer: setTimeout(clearPendingBack, LATE_BACK_MS) };
+      return true;
     }
-    if (!vignetteWaiters) return;
-    pendingScriptBack = true;
-    clearTimeout(pendingScriptTimer);
-    pendingScriptTimer = setTimeout(() => {
-      pendingScriptBack = false;
-      pendingScriptTimer = null;
-    }, 1000);
+    return !guard;
   };
   const wrappedBack = function back(...args) {
-    mark();
-    return origBack.apply(this, args);
+    if (scriptBack()) return origBack.apply(this, args);
   };
   const wrappedGo = function go(...args) {
-    if (Math.trunc(Number(args[0])) === -1) mark();
-    return origGo.apply(this, args);
+    if (Math.trunc(Number(args[0])) !== -1 || scriptBack()) return origGo.apply(this, args);
   };
   const restore = () => {
     restoreHistory = null;
@@ -105,31 +110,36 @@ const watchScriptBack = () => {
   }
 };
 
-const sync = () => {
+/** Notes whether a full-screen ad break is active, from the request until the loader answers for good. */
+export const setAdBreak = (active) => {
+  adBreakActive = Boolean(active);
+  if (adBreakActive) watchScriptBack();
+  if (guard) timeGuard();
+  stopWatchingIfIdle();
+};
+
+const sync = (event) => {
   if (location.hash === AD_HASH) {
-    if (!adBreakActive && !vignetteWaiters) {
-      clearLateBack();
-      history.replaceState(history.state, '', routeHash());
-    }
+    // Stepping Forward onto an old #google_vignette entry: show the screen it came from, and let
+    // the next move reuse the entry.
+    if (!adBreakActive && !vignetteWaiters) history.replaceState({ [REUSE]: true }, '', routeHash());
     return;
   }
   const next = parse();
-  if (lateBack) {
-    if (samePath(next, lateBack.to)) {
-      if (lateBack.restoring) clearLateBack();
+  // Only a step through history can be the ad's Back landing, not go() setting the hash.
+  if (pendingBack && event?.type === 'popstate') {
+    const { to } = pendingBack;
+    clearPendingBack();
+    if (to && !samePath(next, to)) {
+      // The ad's Back landed under the screen go() already put in its place: step back onto it.
+      bounce = { to, timer: setTimeout(clearBounce, 1000) };
+      history.forward();
       return;
     }
-    if (samePath(next, lateBack.from) && lateBack.scriptBack) {
-      if (!lateBack.restoring) {
-        lateBack.restoring = true;
-        clearTimeout(lateBack.timer);
-        clearTimeout(lateBack.scriptTimer);
-        lateBack.timer = setTimeout(clearLateBack, 1000);
-        history.forward();
-      }
-      return;
-    }
-    clearLateBack();
+  }
+  if (bounce) {
+    if (samePath(next, bounce.to)) clearBounce();
+    return;
   }
   if (!samePath(route.path, next)) route.path = next;
 };
@@ -141,45 +151,37 @@ addEventListener('popstate', sync);
 // `replace` swaps the current history entry, for a move the player didn't make (Back skips it).
 // Navigating while #google_vignette is still in the address replaces it so Back never lands on it.
 export const go = (path = '', { replace = false } = {}) => {
-  clearLateBack();
-  const from = [...route.path];
   const replacingVignette = location.hash === AD_HASH;
-  if (replace || replacingVignette) history.replaceState(history.state, '', `#/${path}`);
-  else location.hash = `/${path}`;
+  if (replace || replacingVignette || history.state?.[REUSE]) {
+    history.replaceState(history.state?.[REUSE] ? null : history.state, '', `#/${path}`);
+  } else location.hash = `/${path}`;
   const next = parse();
   if (!samePath(route.path, next)) route.path = next;
-  if (inVignetteFallback && replacingVignette && !samePath(from, next)) {
-    const hadScriptBack = pendingScriptBack;
-    clearTimeout(pendingScriptTimer);
-    pendingScriptTimer = null;
-    pendingScriptBack = false;
-    lateBack = {
-      from,
-      to: next,
-      restoring: false,
-      scriptBack: hadScriptBack,
-      scriptTimer: hadScriptBack
-        ? setTimeout(() => {
-            if (lateBack) lateBack.scriptBack = false;
-          }, 1000)
-        : null,
-      timer: setTimeout(clearLateBack, LATE_BACK_MS),
-    };
-    watchScriptBack();
+  if (!replacingVignette) {
+    // A new move supersedes any step back onto an earlier screen.
+    clearPendingBack();
+    clearBounce();
+    return;
   }
+  if (pendingBack) pendingBack.to = next;
+  watchScriptBack();
+  guard ??= { timer: null };
+  timeGuard();
 };
 
 /**
  * Runs `fn` once any #google_vignette entry has been stepped off, or right away when none is active.
- * Gives up waiting after `timeoutMs` so the game never hangs if the ad does not call history.back().
+ * Gives up waiting after `timeoutMs` so the game never hangs if the ad does not call history.back(),
+ * or after LATE_BACK_MS when it did call it and the step is still on its way.
  */
 export function afterVignette(fn, timeoutMs = 500) {
   if (location.hash !== AD_HASH) return fn();
   let done = false;
   let settleTimer;
+  let timer;
   vignetteWaiters += 1;
   watchScriptBack();
-  const finish = (timedOut = false) => {
+  const finish = () => {
     if (done) return;
     done = true;
     vignetteWaiters -= 1;
@@ -187,16 +189,9 @@ export function afterVignette(fn, timeoutMs = 500) {
     clearTimeout(settleTimer);
     removeEventListener('hashchange', onHash);
     removeEventListener('popstate', onPop);
-    if (!timedOut) {
-      stopWatchingIfIdle();
-      return fn();
-    }
-    const prev = inVignetteFallback;
-    inVignetteFallback = true;
     try {
       fn();
     } finally {
-      inVignetteFallback = prev;
       stopWatchingIfIdle();
     }
   };
@@ -204,9 +199,13 @@ export function afterVignette(fn, timeoutMs = 500) {
     if (location.hash !== AD_HASH) finish();
   };
   const onPop = () => {
-    if (location.hash !== AD_HASH) settleTimer ??= setTimeout(() => finish(), 0);
+    if (location.hash !== AD_HASH) settleTimer ??= setTimeout(finish, 0);
   };
-  const timer = setTimeout(() => finish(true), timeoutMs);
+  const giveUp = () => {
+    if (pendingBack && timeoutMs < LATE_BACK_MS) timer = setTimeout(finish, LATE_BACK_MS - timeoutMs);
+    else finish();
+  };
+  timer = setTimeout(giveUp, timeoutMs);
   addEventListener('hashchange', onHash);
   addEventListener('popstate', onPop);
 }

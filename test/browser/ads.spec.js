@@ -233,8 +233,8 @@ test('still starts the new test cleanly if #google_vignette never calls history.
   await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
 });
 
-test('absorbs a late history.back() arriving after the #google_vignette timeout', async ({ page }) => {
-  const { seed2 } = await finishTwoTestsReadyForBreak(page);
+test('drops a late history.back() arriving after the #google_vignette timeout', async ({ page }) => {
+  const { seed1, seed2 } = await finishTwoTestsReadyForBreak(page);
 
   await page.getByRole('button', { name: 'New test' }).click();
   await breakCall(page, 'start');
@@ -254,35 +254,34 @@ test('absorbs a late history.back() arriving after the #google_vignette timeout'
   });
 
   // Google's history.back() arrives late (~250 ms after the fallback replaced the vignette entry).
-  // Wait for both popstates: Google's Back onto test 2, then the router's forward back to test 3.
+  // The router drops it: no step happens at all.
   await page.waitForTimeout(250);
-  const visited = await page.evaluate(
-    (expected) =>
+  const moves = await page.evaluate(
+    () =>
       new Promise((resolve) => {
         const seen = [];
-        const onPop = () => {
-          seen.push(location.hash);
-          if (seen.length >= 2 && location.hash === expected) {
-            removeEventListener('popstate', onPop);
-            resolve(seen);
-          }
-        };
+        const onPop = () => seen.push(location.hash);
         addEventListener('popstate', onPop);
         history.back();
+        setTimeout(() => {
+          removeEventListener('popstate', onPop);
+          resolve(seen);
+        }, 400);
       }),
-    hashAfter,
   );
-  expect(visited).toEqual([`#/test/${seed2}`, hashAfter]);
+  expect(moves).toEqual([]);
 
-  // Router kept Quiz mounted on the new test's route without flashing Results.
+  // Quiz stayed mounted on the new test's route without flashing Results.
   await expect(page).toHaveURL(new RegExp(`${hashAfter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
   await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('[aria-label="All puzzles"]') === window.__quizGrid)).toBe(true);
 
-  // The one-shot guard was consumed by Google's late Back, so the player's own Back works right away.
+  // The player's own Back still works right away, and Back skips the replaced entry.
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
   await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
 });
 
 test('lets a real Back press return to Results immediately after the #google_vignette timeout', async ({ page }) => {
@@ -344,6 +343,11 @@ test('stepping Forward onto a stale #google_vignette strips it and does not swal
   await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(new RegExp(`#/test/${seed2}$`));
+
+  // Practice reused the stale entry, so the next Back reaches the test before, not these Results again.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`#/test/${seed1}$`));
+  await expect(page.getByRole('button', { name: 'Past tests' })).toBeVisible();
 });
 
 test('leaving Results under a full-screen ad starts no new test when the ad ends', async ({ page }) => {

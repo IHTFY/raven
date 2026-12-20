@@ -240,6 +240,39 @@ it('opens the saved results of an older test of yours when Back reaches its entr
   expect(document.querySelector('.score')).not.toBe(null);
 });
 
+it('hands the route over after a full-screen ad only from the entry it was on, not a later one for the same test', async () => {
+  const waiting = [];
+  vi.doMock('../src/lib/ads.js', async (original) => ({ ...(await original()), afterBreak: (fn) => waiting.push(fn) }));
+  try {
+    const finished = { ...aTest(), started: 1000, finished: 5000 };
+    await open('#/test/abc', { test: finished, history: [reviewable('abc', 1000, 5000)] });
+    otherTabUpdates({ test: { ...aTest(), seed: 'def', started: 9000 } });
+    expect(waiting).toHaveLength(1);
+    // While the ad shows, the player steps to Practice and back to this test by another entry.
+    goTo('#/practice');
+    goTo('#/test/abc');
+    waiting[0]();
+    svelte.flushSync();
+    expect(location.hash).toBe('#/test/abc');
+    expect(document.querySelector('.score')).not.toBe(null);
+
+    // Left on the same entry, it hands over once the ad ends, after the ad's Back lands there.
+    svelte.unmount(app);
+    for (const listener of listeners.splice(0)) window.removeEventListener('storage', listener);
+    await open('#/test/abc', { test: finished, history: [reviewable('abc', 1000, 5000)] });
+    otherTabUpdates({ test: { ...aTest(), seed: 'def', started: 9000 } });
+    expect(waiting).toHaveLength(2);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    waiting[1]();
+    svelte.flushSync();
+    expect(location.hash).toBe('#/test/def');
+    expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+  } finally {
+    vi.doUnmock('../src/lib/ads.js');
+  }
+});
+
 it('opens the saved results of an older test of yours after you started another one in this tab', async () => {
   await open('#/test/abc', { history: [reviewable('abc', 1000, 5000)] });
   expect(document.body.textContent).not.toContain('Someone shared test');

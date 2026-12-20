@@ -55,10 +55,13 @@
 
   let alive = true;
   onDestroy(() => (alive = false));
-  const here = () => {
+  // Still on this test's route. Another tab replacing the test remounts this screen as a past result.
+  const onScreen = () => {
     const [page, seed] = route.path;
-    return alive && page === 'test' && (!seed || seed === test.seed) && store.test?.seed === test.seed && store.test?.finished === test.date;
+    return page === 'test' && (!seed || seed === test.seed);
   };
+  // And the test is still this tab's latest, so starting the next one makes sense.
+  const here = () => alive && onScreen() && store.test?.seed === test.seed && store.test?.finished === test.date;
 
   function newTest() {
     if (!breakNext) return restart.begin();
@@ -66,6 +69,7 @@
     if (!restart.clear()) return here() ? restart.begin() : undefined;
     breakThen({
       here,
+      onScreen,
       // So no key press reaches the button under the ad.
       pause: () => document.activeElement?.blur(),
       go: () => restart.begin(),

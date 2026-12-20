@@ -16,7 +16,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve));
 beforeEach(() => {
   added = [];
   vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
-    if (type === 'hashchange' || type === 'popstate') listeners.push([type, listener, options]);
+    if (type === 'hashchange' || type === 'popstate' || type === 'click') listeners.push([type, listener, options]);
     return add(type, listener, options);
   });
   // Record script tags instead of fetching them.
@@ -31,6 +31,9 @@ afterEach(() => {
   for (const [type, listener, options] of listeners.splice(0)) window.removeEventListener(type, listener, options);
   vi.useRealTimers();
   vi.restoreAllMocks();
+  // A break left unfinished keeps the router's history.back()/go() wrappers.
+  delete history.back;
+  delete history.go;
   delete window.ihtfyAds;
   localStorage.clear();
   history.replaceState(null, '', '/');
@@ -528,5 +531,135 @@ describe('full-screen ad breaks', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(deferred).toHaveBeenCalledTimes(1);
     expect(g.log).toEqual(['pause', 'resume']);
+  });
+
+  it('moves on when the loader throws instead of answering', async () => {
+    const ads = breakLoader();
+    window.ihtfyAds.adBreak = () => {
+      throw new Error('broken loader');
+    };
+    const { afterBreak, breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    await tick();
+    expect(g.log).toEqual(['go']);
+    expect(clickInApp()).toBe(true);
+    const fn = vi.fn();
+    afterBreak(fn);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(ads.ask).toBeNull();
+  });
+
+  it('stops waiting for a loader that never answers, and refuses a late start', async () => {
+    vi.useFakeTimers();
+    const ads = breakLoader();
+    const { afterBreak, breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    expect(clickInApp()).toBe(false);
+    vi.advanceTimersByTime(2000);
+    expect(clickInApp()).toBe(true);
+    const fn = vi.fn();
+    afterBreak(fn);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(ads.ask.beforeAd()).toBe(false);
+    ads.ask.afterAd();
+    ads.finish(false);
+    await vi.runAllTimersAsync();
+    expect(g.log).toEqual([]);
+  });
+
+  it('refuses the ad when the player buys ad-free before it starts', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const g = game();
+    breakThen(g);
+    localStorage.setItem('ihtfy-ad-free', 'token');
+    expect(ads.ask.beforeAd()).toBe(false);
+    ads.finish(false);
+    await tick();
+    expect(g.log).toEqual(['go']);
+    expect(clickInApp()).toBe(true);
+  });
+
+  it('releases waiting handoffs when the player leaves with Back before the ad starts', async () => {
+    const ads = breakLoader();
+    const { afterBreak, breakThen } = await loadAds();
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    const fn = vi.fn();
+    afterBreak(fn);
+    expect(Object.hasOwn(history, 'back')).toBe(true);
+    onResults = false;
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await tick();
+    expect(fn).toHaveBeenCalledTimes(1);
+    // The loader has not answered, but no ad can come now: the router stops watching for its Back.
+    expect(Object.hasOwn(history, 'back')).toBe(false);
+    expect(ads.ask.beforeAd()).toBe(false);
+    ads.finish(false);
+    await tick();
+    expect(g.log).toEqual([]);
+  });
+
+  it('keeps blocking clicks when another tab replaces the test during the ad, then hands over once it ends', async () => {
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { afterBreak, breakThen } = await loadAds();
+    let current = true;
+    const g = { ...game(() => current), onScreen: () => true };
+    breakThen(g);
+    ads.ask.beforeAd();
+    const handoff = vi.fn();
+    afterBreak(handoff);
+    // Another tab's new test: Results stays on screen as a past result.
+    current = false;
+    now = 6000;
+    expect(clickInApp(false)).toBe(false);
+    expect(clickInApp(true)).toBe(false);
+    // Past the time an ad covers the page, a tap off a button goes through and ends nothing.
+    now = 8000;
+    expect(clickInApp(false)).toBe(true);
+    expect(handoff).not.toHaveBeenCalled();
+    ads.ask.afterAd();
+    ads.finish(true);
+    await tick();
+    expect(handoff).toHaveBeenCalledTimes(1);
+    expect(g.log).toEqual(['pause', 'resume']);
+  });
+
+  it('drops the ad’s late Back after a button press over its entry until the ad has finished', async () => {
+    vi.useFakeTimers();
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { go, LATE_BACK_MS } = await import('../src/lib/router.svelte.js');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    history.replaceState(null, '', '/#/test/abc');
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    // The ad hid; the player opens Practice.
+    now = 7000;
+    clickInApp(true);
+    onResults = false;
+    go('practice');
+    vi.advanceTimersByTime(LATE_BACK_MS * 2);
+    history.back();
+    expect(back).not.toHaveBeenCalled();
+    ads.ask.afterAd();
+    ads.finish(true);
+    await vi.advanceTimersByTimeAsync(0);
+    history.back();
+    expect(back).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(LATE_BACK_MS);
+    history.back();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(location.hash).toBe('#/practice');
   });
 });

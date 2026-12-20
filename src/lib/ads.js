@@ -166,8 +166,12 @@ export const breakDue = () =>
 // An ad blocker can hide the ad once it has started, leaving the game in view and waiting.
 // A press of a game button this long after the start shows that.
 const AD_COVERS_MS = 2000;
+// The loader answers within a second whether an ad will start; past this the game stops waiting
+// and refuses a late start.
+const ASK_MS = 2000;
 let onBreak = false;
 let breakWaiters = [];
+let breaks = 0;
 
 const flushWaiters = () => {
   if (onBreak) return;
@@ -186,23 +190,33 @@ export function afterBreak(fn) {
 
 /**
  * Shows a full-screen ad, if one is ready, and then calls `go`; with none it calls it at once.
- * `pause` runs as the ad starts and `resume` as it ends. If the player has left by then (`here`
- * is false), the ad is refused, or `go` is skipped. Until the ad covers the game, the game takes
- * no clicks. If it turns out not to cover it, the next button pressed ends the wait and does its
- * own work instead of `go`. Waits for a #google_vignette hash entry to step back before calling
- * `go`, so Google's late history.back() cannot undo the new route.
+ * `pause` runs as the ad starts and `resume` as it ends. `onScreen` says whether the player is still
+ * on the screen that asked; `here` adds whether `go` still makes sense there (it defaults to
+ * `onScreen`). If the player has left by the time the ad would start, or the loader takes too long
+ * to answer, the ad is refused; if `here` is false when it ends, `go` is skipped. Until the ad covers
+ * the game, the game takes no clicks. If it turns out not to cover it, the next button pressed ends
+ * the wait and does its own work instead of `go`. Waits for a #google_vignette hash entry to step
+ * back before calling `go`, so Google's late history.back() cannot undo the new route.
  */
-export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
+export function breakThen({ here, onScreen = here, pause = () => {}, resume = () => {}, go }) {
   if (onBreak) return;
   if (!breakDue()) return go();
   onBreak = true;
+  // The router watches for the ad's history.back() until the loader has answered for good.
+  const id = ++breaks;
+  const release = () => {
+    if (breaks === id) setAdBreak(false);
+  };
   setAdBreak(true);
   let over = false;
   let started;
+  let asking;
   const cleanup = (deferWaiters = false) => {
     onBreak = false;
-    setAdBreak(false);
+    clearTimeout(asking);
     removeEventListener('click', onClick, { capture: true });
+    removeEventListener('hashchange', onMove);
+    removeEventListener('popstate', onMove);
     if (deferWaiters) setTimeout(flushWaiters, 0);
     else flushWaiters();
   };
@@ -210,18 +224,29 @@ export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
     if (over) return;
     over = true;
     if (started !== undefined) resume();
+    // Ended before the ad started: a late beforeAd() refuses it, so no ad can come.
+    else release();
     if (!moveOn || !here()) return cleanup(!moveOn);
     afterVignette(() => {
       cleanup();
       if (here()) go();
     });
   };
+  // No answer yet: stop waiting, and a late beforeAd() refuses the ad.
+  asking = setTimeout(() => {
+    if (started === undefined) end(false);
+  }, ASK_MS);
+  // The player left with Back, or a link, before the ad started or while it hid.
+  const onMove = () => {
+    if (!onScreen()) end(false);
+  };
   const onClick = (event) => {
     const target = event.target;
     if (!target?.closest?.('#app')) return;
-    // The player left Results while Google was answering, while the ad was up, or while waiting for vignette cleanup.
-    if (!here()) {
-      if (started !== undefined && !over) end(false);
+    // The player left the screen while Google was answering, while the ad was up, or while waiting
+    // for vignette cleanup. Another tab replacing the test leaves the player on it, so clicks stay blocked.
+    if (!onScreen()) {
+      end(false);
       return;
     }
     if (over || started === undefined || performance.now() - started < AD_COVERS_MS) {
@@ -230,21 +255,27 @@ export function breakThen({ here, pause = () => {}, resume = () => {}, go }) {
     } else if (target.closest('button')) end(false);
   };
   addEventListener('click', onClick, { capture: true });
-  window.ihtfyAds
-    .adBreak({
-      type: 'next',
-      name: 'next-test',
-      beforeAd() {
-        if (!here()) return false;
-        started = performance.now();
-        pause();
-      },
-      afterAd: () => end(),
-    })
-    .then(
-      () => end(),
-      () => end(),
+  addEventListener('hashchange', onMove);
+  addEventListener('popstate', onMove);
+  const settle = () => {
+    end();
+    release();
+  };
+  // A loader that throws instead of answering counts as no ad.
+  new Promise((resolve) => {
+    resolve(
+      window.ihtfyAds.adBreak({
+        type: 'next',
+        name: 'next-test',
+        beforeAd() {
+          if (over || !here() || holdsToken()) return false;
+          started = performance.now();
+          pause();
+        },
+        afterAd: () => end(),
+      }),
     );
+  }).then(settle, settle);
 }
 
 // The player's first tap or key press. A link straight to a test or practice,
