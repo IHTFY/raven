@@ -666,6 +666,61 @@ describe('full-screen ad breaks', () => {
     expect(g.log).toEqual(['pause', 'resume']);
   });
 
+  it('lets the player’s Back work once a hidden ad’s lost Back has had time, even if the loader never answers', async () => {
+    vi.useFakeTimers();
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { go, route } = await import('../src/lib/router.svelte.js');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    history.replaceState(null, '', '/#/test/abc');
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    // The ad steps Back, but that Back never lands; then the ad hides and the player opens Practice.
+    history.back();
+    now = 7000;
+    clickInApp(true);
+    onResults = false;
+    go('practice');
+    vi.advanceTimersByTime(60000);
+    // The player's own Back.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
+  it('still drops a hidden ad’s late Back when the loader finishes long after the player moved on', async () => {
+    vi.useFakeTimers();
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { go } = await import('../src/lib/router.svelte.js');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    history.replaceState(null, '', '/#/test/abc');
+    let onResults = true;
+    breakThen(game(() => onResults));
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    now = 7000;
+    clickInApp(true);
+    onResults = false;
+    go('practice');
+    vi.advanceTimersByTime(12000);
+    ads.ask.afterAd();
+    ads.finish(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    history.back();
+    expect(back).not.toHaveBeenCalled();
+    expect(location.hash).toBe('#/practice');
+  });
+
   it('drops the ad’s late Back after a button press over its entry until the ad has finished', async () => {
     vi.useFakeTimers();
     let now = 5000;

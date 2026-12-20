@@ -276,6 +276,98 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'abc']);
   });
 
+  for (const [name, step] of [
+    ['back', () => history.back()],
+    ['go', () => history.go(-1)],
+  ]) {
+    it(`forgets an ad Back whose history.${name}() threw`, async () => {
+      vi.useFakeTimers();
+      const { go, route, setAdBreak } = await loadRouter('#/test/abc');
+      vi.spyOn(history, name).mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+      setAdBreak(true);
+      history.replaceState(null, '', '/#google_vignette');
+      expect(step).toThrow('blocked');
+      go('test/def');
+      setAdBreak(false);
+      // The player's own Back, soon after the new test starts.
+      history.replaceState(null, '', '/#/test/abc');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(forward).not.toHaveBeenCalled();
+      expect(route.path).toEqual(['test', 'abc']);
+    });
+  }
+
+  it('keeps an earlier ad Back on its way when a second one throws', async () => {
+    vi.useFakeTimers();
+    const { go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back')
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('blocked');
+      });
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    expect(() => history.back()).toThrow('blocked');
+    go('test/def');
+    setAdBreak(false);
+    // The first Back lands under the new test: step Forward onto it.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'def']);
+  });
+
+  it('keeps an earlier lost ad Back due when it was when a retry throws', async () => {
+    vi.useFakeTimers();
+    const { LOST_BACK_MS, go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back')
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('blocked');
+      });
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    vi.advanceTimersByTime(LOST_BACK_MS - 2000);
+    expect(() => history.back()).toThrow('blocked');
+    vi.advanceTimersByTime(3000);
+    go('practice');
+    // The first Back was lost, so this Back is the player's own.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
+  it('drops an earlier ad Back already past due, though its timer is late, when a retry throws', async () => {
+    vi.useFakeTimers();
+    const { LOST_BACK_MS, go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back')
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('blocked');
+      });
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    // A busy tab: the deadline has passed but its timer hasn't run.
+    const start = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(start + LOST_BACK_MS + 1);
+    expect(() => history.back()).toThrow('blocked');
+    go('practice');
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
   it('steps Forward again when a Back on its way lands under a screen go() already moved to', async () => {
     vi.useFakeTimers();
     const { go, route, setAdBreak } = await loadRouter('#/test/abc');
