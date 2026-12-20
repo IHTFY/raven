@@ -58,7 +58,7 @@ const clearPendingBack = () => {
 
 const expirePendingBackIn = (ms) => {
   clearTimeout(pendingBack.timer);
-  pendingBack.due = Date.now() + ms;
+  pendingBack.due = performance.now() + ms;
   pendingBack.timer = setTimeout(clearPendingBack, ms);
 };
 
@@ -107,8 +107,9 @@ const watchScriptBack = () => {
       if (record && pendingBack === record) {
         clearTimeout(record.timer);
         pendingBack = earlier;
-        if (earlier) expirePendingBackIn(Math.max(0, earlier.due - Date.now()));
-        else stopWatchingIfIdle();
+        const left = earlier ? earlier.due - performance.now() : 0;
+        if (left > 0) expirePendingBackIn(left);
+        else clearPendingBack();
       }
       throw error;
     }

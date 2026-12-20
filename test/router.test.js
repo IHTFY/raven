@@ -345,6 +345,29 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'abc']);
   });
 
+  it('drops an earlier ad Back already past due, though its timer is late, when a retry throws', async () => {
+    vi.useFakeTimers();
+    const { LOST_BACK_MS, go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back')
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('blocked');
+      });
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    // A busy tab: the deadline has passed but its timer hasn't run.
+    const start = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(start + LOST_BACK_MS + 1);
+    expect(() => history.back()).toThrow('blocked');
+    go('practice');
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
   it('steps Forward again when a Back on its way lands under a screen go() already moved to', async () => {
     vi.useFakeTimers();
     const { go, route, setAdBreak } = await loadRouter('#/test/abc');
