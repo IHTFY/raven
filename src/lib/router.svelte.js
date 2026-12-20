@@ -51,19 +51,11 @@ const clearPendingBack = () => {
   stopWatchingIfIdle();
 };
 
-// An active break or a waiting afterVignette keeps the Back pending; once both are done, its expiry restarts.
-const expirePendingBack = () => {
-  if (adBreakActive || vignetteWaiters) pendingBack.timer = null;
-  else clearPendingBack();
-};
-
+// Like the guard, a pending Back doesn't expire while a break is active or an afterVignette waits.
 const timePendingBack = () => {
+  if (!pendingBack) return;
   clearTimeout(pendingBack.timer);
-  pendingBack.timer = setTimeout(expirePendingBack, LATE_BACK_MS);
-};
-
-const resumePendingBack = () => {
-  if (pendingBack?.timer === null && !adBreakActive && !vignetteWaiters) timePendingBack();
+  pendingBack.timer = adBreakActive || vignetteWaiters ? null : setTimeout(clearPendingBack, LATE_BACK_MS);
 };
 
 const clearBounce = () => {
@@ -133,7 +125,7 @@ export const setAdBreak = (active) => {
   adBreakActive = Boolean(active);
   if (adBreakActive) watchScriptBack();
   if (guard) timeGuard();
-  resumePendingBack();
+  timePendingBack();
   stopWatchingIfIdle();
 };
 
@@ -202,6 +194,7 @@ export function afterVignette(fn, timeoutMs = 500) {
   let settleTimer;
   let timer;
   vignetteWaiters += 1;
+  timePendingBack();
   watchScriptBack();
   const finish = () => {
     if (done) return;
@@ -214,7 +207,7 @@ export function afterVignette(fn, timeoutMs = 500) {
     try {
       fn();
     } finally {
-      resumePendingBack();
+      timePendingBack();
       stopWatchingIfIdle();
     }
   };

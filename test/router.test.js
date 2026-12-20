@@ -238,6 +238,44 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'def']);
   });
 
+  it('keeps a pending Back until LATE_BACK_MS after the break ends, even when go() timed it just before', async () => {
+    vi.useFakeTimers();
+    const { LATE_BACK_MS, go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    // A button press over a hidden ad moves on while the break is still active.
+    go('practice');
+    vi.advanceTimersByTime(LATE_BACK_MS - 100);
+    setAdBreak(false);
+    vi.advanceTimersByTime(LATE_BACK_MS - 1);
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['practice']);
+  });
+
+  it('lets a pending Back expire LATE_BACK_MS after the break ends', async () => {
+    vi.useFakeTimers();
+    const { LATE_BACK_MS, go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    go('practice');
+    vi.advanceTimersByTime(LATE_BACK_MS * 2);
+    setAdBreak(false);
+    vi.advanceTimersByTime(LATE_BACK_MS);
+    // A Back now is the player's own.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).not.toHaveBeenCalled();
+    expect(route.path).toEqual(['test', 'abc']);
+  });
+
   it('steps Forward again when a Back on its way lands under a screen go() already moved to', async () => {
     vi.useFakeTimers();
     const { go, route, setAdBreak } = await loadRouter('#/test/abc');
