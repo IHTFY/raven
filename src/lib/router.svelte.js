@@ -26,7 +26,8 @@ let vignetteWaiters = 0;
 // - While a script Back off #google_vignette is still on its way (`pendingBack`), afterVignette keeps
 //   waiting for it. If go() has to replace the entry anyway, the Back lands on the screen underneath,
 //   and the router steps Forward again at once (`bounce`). `pendingBack` lasts until its Back lands,
-//   or LATE_BACK_MS after the latest of the call, the last afterVignette giving up, and go() replacing the entry.
+//   or LATE_BACK_MS after the latest of the call, the end of the break, the last afterVignette giving
+//   up, and go() replacing the entry.
 // - Once go() has replaced a #google_vignette entry, any later script Back (history.back() or go(-1))
 //   is dropped until LATE_BACK_MS after the break ends (`guard`). The player's own Back presses don't
 //   call those functions, so they always work.
@@ -50,15 +51,19 @@ const clearPendingBack = () => {
   stopWatchingIfIdle();
 };
 
-// An afterVignette still waiting on the Back keeps it pending; the last one to finish restarts the expiry.
+// An active break or a waiting afterVignette keeps the Back pending; once both are done, its expiry restarts.
 const expirePendingBack = () => {
-  if (vignetteWaiters) pendingBack.timer = null;
+  if (adBreakActive || vignetteWaiters) pendingBack.timer = null;
   else clearPendingBack();
 };
 
 const timePendingBack = () => {
   clearTimeout(pendingBack.timer);
   pendingBack.timer = setTimeout(expirePendingBack, LATE_BACK_MS);
+};
+
+const resumePendingBack = () => {
+  if (pendingBack?.timer === null && !adBreakActive && !vignetteWaiters) timePendingBack();
 };
 
 const clearBounce = () => {
@@ -128,6 +133,7 @@ export const setAdBreak = (active) => {
   adBreakActive = Boolean(active);
   if (adBreakActive) watchScriptBack();
   if (guard) timeGuard();
+  resumePendingBack();
   stopWatchingIfIdle();
 };
 
@@ -208,7 +214,7 @@ export function afterVignette(fn, timeoutMs = 500) {
     try {
       fn();
     } finally {
-      if (pendingBack?.timer === null && !vignetteWaiters) timePendingBack();
+      resumePendingBack();
       stopWatchingIfIdle();
     }
   };

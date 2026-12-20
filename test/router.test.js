@@ -217,6 +217,27 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'def']);
   });
 
+  it('keeps a Back made long before afterAd pending while the break is active', async () => {
+    vi.useFakeTimers();
+    const { LATE_BACK_MS, afterVignette, go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    const forward = vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    // afterAd only comes after the Back's own expiry.
+    vi.advanceTimersByTime(LATE_BACK_MS + 100);
+    afterVignette(() => go('test/def'), 500);
+    vi.advanceTimersByTime(LATE_BACK_MS);
+    expect(route.path).toEqual(['test', 'def']);
+    setAdBreak(false);
+    vi.advanceTimersByTime(LATE_BACK_MS - 1);
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(route.path).toEqual(['test', 'def']);
+  });
+
   it('steps Forward again when a Back on its way lands under a screen go() already moved to', async () => {
     vi.useFakeTimers();
     const { go, route, setAdBreak } = await loadRouter('#/test/abc');
