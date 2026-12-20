@@ -6,6 +6,10 @@ export const AD_HASH = '#google_vignette';
 // How long after an ad break to drop a late history.back() from the ad, once its entry has been replaced.
 export const LATE_BACK_MS = 3000;
 
+// A Back on its way lands within moments. While a break is active, one that hasn't landed this long
+// after its latest timing is taken as lost, even if the loader never answers.
+export const LOST_BACK_MS = 10000;
+
 // A reload or restored tab can bring #google_vignette back with no ad up; strip it before routing.
 if (location.hash === AD_HASH) {
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -27,7 +31,8 @@ let vignetteWaiters = 0;
 //   waiting for it. If go() has to replace the entry anyway, the Back lands on the screen underneath,
 //   and the router steps Forward again at once (`bounce`). `pendingBack` lasts until its Back lands,
 //   or LATE_BACK_MS after the latest of the call, the end of the break, the last afterVignette giving
-//   up, and go() replacing the entry.
+//   up, and go() replacing the entry. While the break is active or an afterVignette waits, that becomes
+//   LOST_BACK_MS, so a Back that never lands can't turn the player's own Back into Forward for good.
 // - Once go() has replaced a #google_vignette entry, any later script Back (history.back() or go(-1))
 //   is dropped until LATE_BACK_MS after the break ends (`guard`). The player's own Back presses don't
 //   call those functions, so they always work.
@@ -51,11 +56,10 @@ const clearPendingBack = () => {
   stopWatchingIfIdle();
 };
 
-// Like the guard, a pending Back doesn't expire while a break is active or an afterVignette waits.
 const timePendingBack = () => {
   if (!pendingBack) return;
   clearTimeout(pendingBack.timer);
-  pendingBack.timer = adBreakActive || vignetteWaiters ? null : setTimeout(clearPendingBack, LATE_BACK_MS);
+  pendingBack.timer = setTimeout(clearPendingBack, adBreakActive || vignetteWaiters ? LOST_BACK_MS : LATE_BACK_MS);
 };
 
 const clearBounce = () => {
@@ -86,6 +90,7 @@ const watchScriptBack = () => {
   const origGo = history.go;
   const scriptBack = (self, step, args) => {
     let record = null;
+    const earlier = pendingBack;
     if (location.hash === AD_HASH) {
       clearTimeout(pendingBack?.timer);
       record = pendingBack = { to: null, timer: null };
@@ -94,8 +99,13 @@ const watchScriptBack = () => {
     try {
       return step.apply(self, args);
     } catch (error) {
-      // No Back is on its way, so a later Back from the player must not be taken for it.
-      if (record && pendingBack === record) clearPendingBack();
+      // This Back never left, so only an earlier one can still be on its way.
+      if (record && pendingBack === record) {
+        clearTimeout(record.timer);
+        pendingBack = earlier;
+        if (earlier) timePendingBack();
+        else stopWatchingIfIdle();
+      }
       throw error;
     }
   };

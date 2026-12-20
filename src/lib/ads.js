@@ -171,9 +171,6 @@ const AD_COVERS_MS = 2000;
 const ASK_MS = 2000;
 // The loader settles soon after afterAd(); past this the router stops treating the break as active.
 const SETTLE_MS = 2000;
-// After the player moves on from a started ad that stopped covering the game, the loader may never
-// call afterAd() or settle; past this the router stops treating the break as active.
-const ABANDONED_MS = 10000;
 let onBreak = false;
 let breakWaiters = [];
 let breaks = 0;
@@ -232,11 +229,7 @@ export function breakThen({ here, onScreen = here, pause = () => {}, resume = ()
   const end = (moveOn = true) => {
     if (over) return;
     over = true;
-    if (started !== undefined) {
-      resume();
-      // A hidden ad's loader may never answer, and a break left active keeps a lost ad Back pending for good.
-      if (!moveOn) setTimeout(release, ABANDONED_MS);
-    }
+    if (started !== undefined) resume();
     // Ended before the ad started: a late beforeAd() refuses it, so no ad can come.
     else release();
     if (!moveOn || !here()) return cleanup(!moveOn);
