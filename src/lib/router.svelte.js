@@ -84,21 +84,27 @@ const watchScriptBack = () => {
   const origGoDesc = Object.getOwnPropertyDescriptor(history, 'go');
   const origBack = history.back;
   const origGo = history.go;
-  // Returns whether the Back may go ahead.
-  const scriptBack = () => {
+  const scriptBack = (self, step, args) => {
+    let record = null;
     if (location.hash === AD_HASH) {
       clearTimeout(pendingBack?.timer);
-      pendingBack = { to: null, timer: null };
+      record = pendingBack = { to: null, timer: null };
       timePendingBack();
-      return true;
+    } else if (guard) return;
+    try {
+      return step.apply(self, args);
+    } catch (error) {
+      // No Back is on its way, so a later Back from the player must not be taken for it.
+      if (record && pendingBack === record) clearPendingBack();
+      throw error;
     }
-    return !guard;
   };
   const wrappedBack = function back(...args) {
-    if (scriptBack()) return origBack.apply(this, args);
+    return scriptBack(this, origBack, args);
   };
   const wrappedGo = function go(...args) {
-    if (Math.trunc(Number(args[0])) !== -1 || scriptBack()) return origGo.apply(this, args);
+    if (Math.trunc(Number(args[0])) !== -1) return origGo.apply(this, args);
+    return scriptBack(this, origGo, args);
   };
   const restore = () => {
     restoreHistory = null;
