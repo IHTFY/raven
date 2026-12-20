@@ -550,7 +550,7 @@ describe('full-screen ad breaks', () => {
     expect(ads.ask).toBeNull();
   });
 
-  it('stops waiting for a loader that never answers, and refuses a late start', async () => {
+  it('moves on without the ad when the loader never answers, and refuses a late start', async () => {
     vi.useFakeTimers();
     const ads = breakLoader();
     const { afterBreak, breakThen } = await loadAds();
@@ -558,6 +558,7 @@ describe('full-screen ad breaks', () => {
     breakThen(g);
     expect(clickInApp()).toBe(false);
     vi.advanceTimersByTime(2000);
+    expect(g.log).toEqual(['go']);
     expect(clickInApp()).toBe(true);
     const fn = vi.fn();
     afterBreak(fn);
@@ -566,7 +567,42 @@ describe('full-screen ad breaks', () => {
     ads.ask.afterAd();
     ads.finish(false);
     await vi.runAllTimersAsync();
+    expect(g.log).toEqual(['go']);
+  });
+
+  it('skips the move when the player left before the loader gave up answering', async () => {
+    vi.useFakeTimers();
+    breakLoader();
+    const { breakThen } = await loadAds();
+    let onResults = true;
+    const g = game(() => onResults);
+    breakThen(g);
+    onResults = false;
+    vi.advanceTimersByTime(2000);
     expect(g.log).toEqual([]);
+  });
+
+  it('stops blocking script Backs soon after the ad ends, even if the loader never settles', async () => {
+    vi.useFakeTimers();
+    let now = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { go, LATE_BACK_MS } = await import('../src/lib/router.svelte.js');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    history.replaceState(null, '', '/#/test/abc');
+    breakThen(game());
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    now = 7000;
+    go('practice');
+    ads.ask.afterAd();
+    await vi.advanceTimersByTimeAsync(0);
+    history.back();
+    expect(back).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000 + LATE_BACK_MS);
+    history.back();
+    expect(back).toHaveBeenCalledTimes(1);
   });
 
   it('refuses the ad when the player buys ad-free before it starts', async () => {
