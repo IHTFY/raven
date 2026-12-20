@@ -25,7 +25,8 @@ let vignetteWaiters = 0;
 // the game has already moved on, and would then undo the move. Two rules keep it from doing that:
 // - While a script Back off #google_vignette is still on its way (`pendingBack`), afterVignette keeps
 //   waiting for it. If go() has to replace the entry anyway, the Back lands on the screen underneath,
-//   and the router steps Forward again at once (`bounce`).
+//   and the router steps Forward again at once (`bounce`). `pendingBack` lasts until its Back lands,
+//   or LATE_BACK_MS after the latest of the call, the last afterVignette giving up, and go() replacing the entry.
 // - Once go() has replaced a #google_vignette entry, any later script Back (history.back() or go(-1))
 //   is dropped until LATE_BACK_MS after the break ends (`guard`). The player's own Back presses don't
 //   call those functions, so they always work.
@@ -47,6 +48,17 @@ const clearPendingBack = () => {
   clearTimeout(pendingBack.timer);
   pendingBack = null;
   stopWatchingIfIdle();
+};
+
+// An afterVignette still waiting on the Back keeps it pending; the last one to finish restarts the expiry.
+const expirePendingBack = () => {
+  if (vignetteWaiters) pendingBack.timer = null;
+  else clearPendingBack();
+};
+
+const timePendingBack = () => {
+  clearTimeout(pendingBack.timer);
+  pendingBack.timer = setTimeout(expirePendingBack, LATE_BACK_MS);
 };
 
 const clearBounce = () => {
@@ -79,7 +91,8 @@ const watchScriptBack = () => {
   const scriptBack = () => {
     if (location.hash === AD_HASH) {
       clearTimeout(pendingBack?.timer);
-      pendingBack = { to: null, timer: setTimeout(clearPendingBack, LATE_BACK_MS) };
+      pendingBack = { to: null, timer: null };
+      timePendingBack();
       return true;
     }
     return !guard;
@@ -163,7 +176,10 @@ export const go = (path = '', { replace = false } = {}) => {
     clearBounce();
     return;
   }
-  if (pendingBack) pendingBack.to = next;
+  if (pendingBack) {
+    pendingBack.to = next;
+    timePendingBack();
+  }
   watchScriptBack();
   guard ??= { timer: null };
   timeGuard();
@@ -192,6 +208,7 @@ export function afterVignette(fn, timeoutMs = 500) {
     try {
       fn();
     } finally {
+      if (pendingBack?.timer === null && !vignetteWaiters) timePendingBack();
       stopWatchingIfIdle();
     }
   };

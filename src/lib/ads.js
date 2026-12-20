@@ -166,9 +166,11 @@ export const breakDue = () =>
 // An ad blocker can hide the ad once it has started, leaving the game in view and waiting.
 // A press of a game button this long after the start shows that.
 const AD_COVERS_MS = 2000;
-// The loader answers within a second whether an ad will start; past this the game stops waiting
-// and refuses a late start.
+// The loader answers within a second whether an ad will start; past this the game stops waiting,
+// moves on without an ad, and refuses a late start.
 const ASK_MS = 2000;
+// The loader settles soon after afterAd(); past this the router stops treating the break as active.
+const SETTLE_MS = 2000;
 let onBreak = false;
 let breakWaiters = [];
 let breaks = 0;
@@ -193,7 +195,7 @@ export function afterBreak(fn) {
  * `pause` runs as the ad starts and `resume` as it ends. `onScreen` says whether the player is still
  * on the screen that asked; `here` adds whether `go` still makes sense there (it defaults to
  * `onScreen`). If the player has left by the time the ad would start, or the loader takes too long
- * to answer, the ad is refused; if `here` is false when it ends, `go` is skipped. Until the ad covers
+ * to answer, the ad is refused; if `here` is false when the wait ends, `go` is skipped. Until the ad covers
  * the game, the game takes no clicks. If it turns out not to cover it, the next button pressed ends
  * the wait and does its own work instead of `go`. Waits for a #google_vignette hash entry to step
  * back before calling `go`, so Google's late history.back() cannot undo the new route.
@@ -204,7 +206,11 @@ export function breakThen({ here, onScreen = here, pause = () => {}, resume = ()
   onBreak = true;
   // The router watches for the ad's history.back() until the loader has answered for good.
   const id = ++breaks;
+  let released = false;
+  // Once only: a second setAdBreak(false) would restart the router's late-Back guard.
   const release = () => {
+    if (released) return;
+    released = true;
     if (breaks === id) setAdBreak(false);
   };
   setAdBreak(true);
@@ -232,9 +238,9 @@ export function breakThen({ here, onScreen = here, pause = () => {}, resume = ()
       if (here()) go();
     });
   };
-  // No answer yet: stop waiting, and a late beforeAd() refuses the ad.
+  // No answer yet: move on without the ad, and a late beforeAd() refuses it.
   asking = setTimeout(() => {
-    if (started === undefined) end(false);
+    if (started === undefined) end();
   }, ASK_MS);
   // The player left with Back, or a link, before the ad started or while it hid.
   const onMove = () => {
@@ -272,7 +278,11 @@ export function breakThen({ here, onScreen = here, pause = () => {}, resume = ()
           started = performance.now();
           pause();
         },
-        afterAd: () => end(),
+        afterAd() {
+          end();
+          // A loader that never settles must not leave the router blocking script Backs for good.
+          setTimeout(release, SETTLE_MS);
+        },
       }),
     );
   }).then(settle, settle);
