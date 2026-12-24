@@ -526,3 +526,18 @@ it('opens a link without a generator, or with something else in its place, as be
     expect(document.body.textContent, hash).not.toContain('different version');
   }
 });
+
+it('adds no second entry for Back to stop on when you take the test from a shared link', async () => {
+  await open(`#/test/xyz/${GENERATOR}`);
+  const entries = history.length;
+  [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Take this test')).click();
+  svelte.flushSync();
+  expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+  expect(location.hash).toBe('#/test/xyz');
+  expect(history.length).toBe(entries);
+});
+
+it('reads capitals in a link as a slip when only an older generator’s test was started under them', async () => {
+  await open('#/test/XyZ', { begun: [{ seed: 'XyZ', date: 1000, generator: GENERATOR - 1 }] });
+  expect(location.hash).toBe('#/test/xyz');
+});
