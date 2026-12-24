@@ -353,6 +353,30 @@ it('still shows the shared-test invitation for a seed you started with an older 
   expect(document.body.textContent).toContain('Someone shared test');
 });
 
+it('opens the same test from a link retyped with capital letters', async () => {
+  await open('#/test/AbC', {});
+  expect(location.hash).toBe('#/test/abc');
+  expect(document.body.textContent).toContain('Someone shared test abc');
+  tapButton('Take this test');
+  expect(state.store.test.seed).toBe('abc');
+  // A link opened while the app is up goes the same way, here to the test now running.
+  goTo('#/test/ABC');
+  expect(location.hash).toBe('#/test/abc');
+  expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+});
+
+it('keeps a test you already took under capital letters', async () => {
+  await open('#/test/AbC', { history: [reviewable('AbC', 1000, 5000)] });
+  expect(location.hash).toBe('#/test/AbC');
+  expect(document.querySelector('.score')).not.toBe(null);
+  svelte.unmount(app);
+  for (const listener of listeners.splice(0)) window.removeEventListener('storage', listener);
+  document.body.innerHTML = '';
+  await open('#/test/AbC', { test: { ...aTest(), seed: 'AbC' } });
+  expect(location.hash).toBe('#/test/AbC');
+  expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+});
+
 it('asks again on Home when another tab finished the warned test and started a new one before the second tap', async () => {
   const test = aTest();
   await open('#/', { test });
@@ -463,4 +487,57 @@ it('drops the warning on a benchmark once another tab saved a result it opens in
   const saved = JSON.parse(localStorage.getItem('raven'));
   otherTabUpdates({ test: ghi, history: [reviewable('benchmarka', ghi.started - 500, ghi.started - 100), ...saved.history] });
   expect(document.querySelector('[aria-label^="Benchmark A"]').getAttribute('aria-label')).toContain('you scored');
+});
+
+it('shares a link that names the generator, and opens it as the same test', async () => {
+  const saved = { history: [reviewable('abc', 1000, 5000)] };
+  await open('#/test/abc', saved);
+  const share = vi.fn();
+  vi.stubGlobal('navigator', { share });
+  try {
+    document.querySelector('[aria-label="Share this test"]').click();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  const { hash } = new URL(share.mock.calls[0][0].url);
+  expect(hash).toBe(`#/test/abc/${GENERATOR}`);
+  // The player's own link opens their result; someone else is invited to the same test.
+  goTo(hash);
+  expect(document.querySelector('.score')).not.toBe(null);
+  goTo(`#/test/xyz/${GENERATOR}`);
+  expect(document.body.textContent).toContain('Someone shared test xyz with you');
+  expect(document.body.textContent).not.toContain('different version');
+  tapButton('Take this test');
+  expect(state.store.test.seed).toBe('xyz');
+});
+
+it.each([GENERATOR - 1, GENERATOR + 1])('says so when a shared link names generator %i, which built other puzzles', async (generator) => {
+  // Neither a result nor a running test from this generator is the one the sender took.
+  await open(`#/test/abc/${generator}`, { history: [reviewable('abc', 1000, 5000)], test: { ...aTest(), seed: 'abc' } });
+  expect(document.body.textContent).toContain('Someone shared test abc with you');
+  expect(document.body.textContent).toContain('different version');
+});
+
+it('opens a link without a generator, or with something else in its place, as before', async () => {
+  for (const hash of ['#/test/xyz', '#/test/xyz/', '#/test/xyz/nope']) {
+    if (app) goTo(hash);
+    else await open(hash, {});
+    expect(document.body.textContent, hash).toContain('Someone shared test xyz with you');
+    expect(document.body.textContent, hash).not.toContain('different version');
+  }
+});
+
+it('adds no second entry for Back to stop on when you take the test from a shared link', async () => {
+  await open(`#/test/xyz/${GENERATOR}`);
+  const entries = history.length;
+  [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Take this test')).click();
+  svelte.flushSync();
+  expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+  expect(location.hash).toBe('#/test/xyz');
+  expect(history.length).toBe(entries);
+});
+
+it('reads capitals in a link as a slip when only an older generator’s test was started under them', async () => {
+  await open('#/test/XyZ', { begun: [{ seed: 'XyZ', date: 1000, generator: GENERATOR - 1 }] });
+  expect(location.hash).toBe('#/test/xyz');
 });

@@ -2,7 +2,7 @@
   import { GENERATOR } from '../engine/generate.js';
   import { isSeed } from '../engine/rng.js';
   import { rise } from '../motion.js';
-  import { route } from '../router.svelte.js';
+  import { go, route } from '../router.svelte.js';
   import { canReview, expireTest, hasBegun, pastTest, resultKey, store } from '../state.svelte.js';
   import History from './History.svelte';
   import Stats from './Stats.svelte';
@@ -14,16 +14,32 @@
   // A test left open in another visit may have run out of time meanwhile.
   expireTest();
 
+  // A link can name the generator its test was built with; older links name none. Another generator's test can't be built here.
+  const namesOther = (version) => /^\d+$/.test(version) && Number(version) !== GENERATOR;
+
+  // Put a test link in the form the app itself uses, so starting its test doesn't add a second entry for Back to stop on.
+  // Every seed made here is lower case, so capitals are a retyping slip, unless a test was already started under them.
+  $effect.pre(() => {
+    const [page, seed, version] = route.path;
+    if (page !== 'test' || !isSeed(seed)) return;
+    const started = [store.test, ...[...store.history, ...store.begun].filter((x) => x.generator === GENERATOR)];
+    const path = ['test', started.some((x) => x?.seed === seed) ? seed : seed.toLowerCase()];
+    if (namesOther(version)) path.push(version);
+    if (path.join('/') !== route.path.join('/')) go(path.join('/'), { replace: true });
+  });
+
   const view = $derived.by(() => {
-    const [page, seed, pastSeed] = route.path;
+    const [page, seed, extra] = route.path;
     if (page === 'practice') return { screen: 'practice' };
     if (page === 'stats') return { screen: 'stats' };
     if (page === 'history') {
       // Only a saved test can be opened, so the date and seed in the link are looked up rather than trusted.
-      const past = seed && pastTest(seed, pastSeed);
+      const past = seed && pastTest(seed, extra);
       return past && canReview(past) ? { screen: 'past', key: resultKey(past), past } : { screen: 'history' };
     }
     if (page === 'test') {
+      // Even when the seed is one of yours, a link to another generator's test isn't to that one.
+      if (isSeed(seed) && namesOther(extra)) return { screen: 'home', shared: seed, otherVersion: true };
       const test = store.test;
       if (test && (!seed || seed === test.seed)) return { screen: test.finished ? 'results' : 'quiz', key: test.seed };
       // A seed already taken isn't a shared test, so an older entry (Back, a saved link) opens its result. Another generator built a different test from that seed.
@@ -53,7 +69,7 @@
     {:else if view.screen === 'practice'}
       <Practice />
     {:else}
-      <Home shared={view.shared} own={view.own} />
+      <Home shared={view.shared} own={view.own} otherVersion={view.otherVersion} />
     {/if}
   </div>
 {/key}

@@ -1,5 +1,7 @@
 /** Hash routes like #/test/abc123, so links can be shared and Back works. */
 
+import { GENERATOR } from './engine/generate.js';
+
 // A full-screen ad adds #google_vignette to the address while it shows and steps Back off it as it closes.
 export const AD_HASH = '#google_vignette';
 
@@ -247,4 +249,5 @@ export function afterVignette(fn, timeoutMs = 500) {
   addEventListener('popstate', onPop);
 }
 
-export const shareUrl = (seed) => `${location.origin}${location.pathname}#/test/${seed}`;
+/** Names the generator too, since another one builds different puzzles from the same seed. */
+export const shareUrl = (seed) => `${location.origin}${location.pathname}#/test/${seed}/${GENERATOR}`;
