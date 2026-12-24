@@ -488,3 +488,41 @@ it('drops the warning on a benchmark once another tab saved a result it opens in
   otherTabUpdates({ test: ghi, history: [reviewable('benchmarka', ghi.started - 500, ghi.started - 100), ...saved.history] });
   expect(document.querySelector('[aria-label^="Benchmark A"]').getAttribute('aria-label')).toContain('you scored');
 });
+
+it('shares a link that names the generator, and opens it as the same test', async () => {
+  const saved = { history: [reviewable('abc', 1000, 5000)] };
+  await open('#/test/abc', saved);
+  const share = vi.fn();
+  vi.stubGlobal('navigator', { share });
+  try {
+    document.querySelector('[aria-label="Share this test"]').click();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  const { hash } = new URL(share.mock.calls[0][0].url);
+  expect(hash).toBe(`#/test/abc/${GENERATOR}`);
+  // The player's own link opens their result; someone else is invited to the same test.
+  goTo(hash);
+  expect(document.querySelector('.score')).not.toBe(null);
+  goTo(`#/test/xyz/${GENERATOR}`);
+  expect(document.body.textContent).toContain('Someone shared test xyz with you');
+  expect(document.body.textContent).not.toContain('different version');
+  tapButton('Take this test');
+  expect(state.store.test.seed).toBe('xyz');
+});
+
+it.each([GENERATOR - 1, GENERATOR + 1])('says so when a shared link names generator %i, which built other puzzles', async (generator) => {
+  // Neither a result nor a running test from this generator is the one the sender took.
+  await open(`#/test/abc/${generator}`, { history: [reviewable('abc', 1000, 5000)], test: { ...aTest(), seed: 'abc' } });
+  expect(document.body.textContent).toContain('Someone shared test abc with you');
+  expect(document.body.textContent).toContain('different version');
+});
+
+it('opens a link without a generator, or with something else in its place, as before', async () => {
+  for (const hash of ['#/test/xyz', '#/test/xyz/', '#/test/xyz/nope']) {
+    if (app) goTo(hash);
+    else await open(hash, {});
+    expect(document.body.textContent, hash).toContain('Someone shared test xyz with you');
+    expect(document.body.textContent, hash).not.toContain('different version');
+  }
+});

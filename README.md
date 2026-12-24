@@ -6,7 +6,7 @@ Inspired by [Olav Hoel Dørum's test](https://test.mensa.no/) and the [Sandia Ma
 
 ## Features
 
-- **Test:** 35 puzzles in 25 minutes, easiest first. The test comes from a short code in the link, so sharing the link gives someone else the same puzzles. Results split the score into easy, medium, and hard thirds, and every puzzle can be reviewed with an explanation.
+- **Test:** 35 puzzles in 25 minutes, easiest first. The test comes from a short code in the link, so sharing the link gives someone else the same puzzles. A shared link also carries the generator's number, and the invitation says so when the current generator would build different ones. Results split the score into easy, medium, and hard thirds, and every puzzle can be reviewed with an explanation.
 - **Past tests:** the last 100 finished tests are kept with their answers, and each opens its results and explanations again (`#/history`).
 - **Statistics** (`#/stats`): score distribution, median time on each puzzle of a test, and the share right and median time by rule, rule combination, and picture style, from tests and practice. Tests keep the time spent on each puzzle; practice keeps its last 500 answers. All of it stays in the browser (`src/lib/stats.js`).
 - **Benchmarks:** three fixed tests (A, B, C) that everyone gets the same puzzles in, so scores compare across people. Home shows your first try at each. Each benchmark is pinned to a generator version and a fingerprint of its puzzles (`src/lib/benchmarks.js`); a test fails if a change alters them without bumping `GENERATOR`.

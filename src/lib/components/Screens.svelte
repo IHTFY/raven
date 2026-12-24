@@ -22,15 +22,17 @@
   });
 
   const view = $derived.by(() => {
-    const [page, seed, pastSeed] = route.path;
+    const [page, seed, extra] = route.path;
     if (page === 'practice') return { screen: 'practice' };
     if (page === 'stats') return { screen: 'stats' };
     if (page === 'history') {
       // Only a saved test can be opened, so the date and seed in the link are looked up rather than trusted.
-      const past = seed && pastTest(seed, pastSeed);
+      const past = seed && pastTest(seed, extra);
       return past && canReview(past) ? { screen: 'past', key: resultKey(past), past } : { screen: 'history' };
     }
     if (page === 'test') {
+      // A link naming another generator is to a test that can't be built here, even if the seed is one of yours. Older links name none.
+      if (isSeed(seed) && /^\d+$/.test(extra) && Number(extra) !== GENERATOR) return { screen: 'home', shared: seed, otherVersion: true };
       const test = store.test;
       if (test && (!seed || seed === test.seed)) return { screen: test.finished ? 'results' : 'quiz', key: test.seed };
       // A seed already taken isn't a shared test, so an older entry (Back, a saved link) opens its result. Another generator built a different test from that seed.
@@ -60,7 +62,7 @@
     {:else if view.screen === 'practice'}
       <Practice />
     {:else}
-      <Home shared={view.shared} own={view.own} />
+      <Home shared={view.shared} own={view.own} otherVersion={view.otherVersion} />
     {/if}
   </div>
 {/key}

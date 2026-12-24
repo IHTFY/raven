@@ -10,8 +10,8 @@
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
 
-  /** `shared` is a seed from a link: one someone sent, or, when `own` is set, a test of yours left unfinished. */
-  let { shared = null, own = false } = $props();
+  /** `shared` is a seed from a link: one someone sent, or, when `own` is set, a test of yours left unfinished. `otherVersion` is set when that link names another generator. */
+  let { shared = null, own = false, otherVersion = false } = $props();
 
   const running = $derived(isRunning(store.test) ? store.test : null);
   const theme = $derived(currentTheme());
@@ -74,7 +74,10 @@
       {#if own}
         <p class="note">You didn’t finish test <b>{shared}</b>.</p>
       {:else}
-        <p class="note">Someone shared test <b>{shared}</b> with you.</p>
+        <p class="note">
+          Someone shared test <b>{shared}</b> with you.
+          {#if otherVersion}It was made with a different version of Raven, so your puzzles won’t match theirs.{/if}
+        </p>
       {/if}
       <button class="btn big primary" onclick={() => restart.begin(shared, 'shared')}>
         {restart.confirming('shared') ? 'Tap again to replace your test' : own ? 'Start it again' : 'Take this test'}
