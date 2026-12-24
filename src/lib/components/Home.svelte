@@ -10,7 +10,7 @@
   import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
 
-  /** `shared` is a seed from a link: one someone sent, or, when `own` is set, a test of yours left unfinished. */
+  /** `shared` is a seed from a link: one someone sent, or, when `own` is set, a test you started before. */
   let { shared = null, own = false } = $props();
 
   const running = $derived(isRunning(store.test) ? store.test : null);
@@ -72,7 +72,7 @@
   <section class="actions">
     {#if shared}
       {#if own}
-        <p class="note">You didn’t finish test <b>{shared}</b>.</p>
+        <p class="note">You started test <b>{shared}</b> before.</p>
       {:else}
         <p class="note">Someone shared test <b>{shared}</b> with you.</p>
       {/if}

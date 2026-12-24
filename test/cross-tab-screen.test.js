@@ -317,7 +317,7 @@ it('calls a test of yours replaced before you finished it your own when Back rea
   svelte.flushSync();
   goTo('#/test/abc');
   expect(document.body.textContent).not.toContain('Someone shared test');
-  expect(document.body.textContent).toContain('You didn’t finish test abc');
+  expect(document.body.textContent).toContain('You started test abc before');
   // Starting it again replaces the test now running, so that takes a second tap.
   tapButton('Start it again');
   expect(state.store.test.seed).toBe('def');
@@ -341,11 +341,22 @@ it('calls your own test replaced by another tab your own after this tab reloads'
   await open('#/test/abc', saved);
   expect(state.store.test.seed).toBe('def');
   expect(document.body.textContent).not.toContain('Someone shared test');
-  expect(document.body.textContent).toContain('You didn’t finish test abc');
+  expect(document.body.textContent).toContain('You started test abc before');
   // The test running now is a tap away.
   tapButton('Resume your test');
   expect(location.hash).toBe('#/test/def');
   expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+});
+
+it('says only that a test was started when a fresh tab opens the link of one another tab can still play', async () => {
+  // The other tab holds abc in memory and plays on; storage holds the test that replaced it.
+  const began = Date.now() - 5000;
+  await open('#/test/abc', {
+    test: { ...aTest(), seed: 'def', started: began + 1000 },
+    begun: [{ seed: 'def', date: began + 1000, generator: GENERATOR }, { seed: 'abc', date: began, generator: GENERATOR }],
+  });
+  expect(document.body.textContent).toContain('You started test abc before');
+  expect(document.body.textContent).not.toContain('You didn’t finish');
 });
 
 it('still shows the shared-test invitation for a seed you started with an older generator, which builds a different test', async () => {
