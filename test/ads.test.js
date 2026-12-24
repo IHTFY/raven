@@ -767,7 +767,7 @@ describe('full-screen ad breaks', () => {
     step('#/test/abc');
     breakThen(game(() => route.path[0] === 'test'));
     ads.ask.beforeAd();
-    location.hash = 'google_vignette';
+    step('#google_vignette');
     // Back twice, then Forward twice, before the loader answers.
     step('#/test/abc');
     step('#/practice');
@@ -797,6 +797,7 @@ describe('full-screen ad breaks', () => {
     step('#/test/abc');
     breakThen(game(() => route.path[0] === 'test'));
     ads.ask.beforeAd();
+    step('#google_vignette');
     step('#/practice');
     step('#/test/abc');
     breakThen(game(() => route.path[0] === 'test'));
@@ -805,5 +806,24 @@ describe('full-screen ad breaks', () => {
     expect(location.hash).toBe('#google_vignette');
     // End the second ad so its click blocker does not outlive this test.
     step('#/practice');
+  });
+
+  it('leaves an entry the ad adds after the player left for the ad to step off', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { route } = await import('../src/lib/router.svelte.js');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const step = (hash) => {
+      history.replaceState(null, '', `/${hash}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    step('#/test/abc');
+    breakThen(game(() => route.path[0] === 'test'));
+    ads.ask.beforeAd();
+    step('#/practice');
+    step('#google_vignette');
+    expect(location.hash).toBe('#google_vignette');
+    history.back();
+    expect(back).toHaveBeenCalledTimes(1);
   });
 });
