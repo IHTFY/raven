@@ -23,6 +23,8 @@ export const route = $state({ path: parse() });
 const routeHash = () => (route.path.length ? `#/${route.path.join('/')}` : location.pathname + location.search);
 
 let adBreakActive = false;
+// The player moved on from an ad that had started, though its loader hasn't answered yet.
+let adBreakLeft = false;
 let vignetteWaiters = 0;
 
 // Google's ad pushes #google_vignette and steps Back off it as it closes. Its Back can come late, after
@@ -33,9 +35,9 @@ let vignetteWaiters = 0;
 //   or LATE_BACK_MS after the latest of the call, the end of the break, the last afterVignette giving
 //   up, and go() replacing the entry. While the break is active or an afterVignette waits, that becomes
 //   LOST_BACK_MS, so a Back that never lands can't turn the player's own Back into Forward for good.
-// - Once go() has replaced a #google_vignette entry, any later script Back (history.back() or go(-1))
-//   is dropped until LATE_BACK_MS after the break ends (`guard`). The player's own Back presses don't
-//   call those functions, so they always work.
+// - Once a #google_vignette entry has been replaced, by go() or while its ad may still be running, any
+//   later script Back (history.back() or go(-1)) is dropped until LATE_BACK_MS after the break ends
+//   (`guard`). The player's own Back presses don't call those functions, so they always work.
 let pendingBack = null;
 let bounce = null;
 let guard = null;
@@ -84,6 +86,12 @@ const clearGuard = () => {
 const timeGuard = () => {
   clearTimeout(guard.timer);
   guard.timer = adBreakActive ? null : setTimeout(clearGuard, LATE_BACK_MS);
+};
+
+const armGuard = () => {
+  watchScriptBack();
+  guard ??= { timer: null };
+  timeGuard();
 };
 
 const watchScriptBack = () => {
@@ -144,17 +152,26 @@ const watchScriptBack = () => {
 /** Notes whether a full-screen ad break is active, from the request until the loader answers for good. */
 export const setAdBreak = (active) => {
   adBreakActive = Boolean(active);
+  adBreakLeft = false;
   if (adBreakActive) watchScriptBack();
   if (guard) timeGuard();
   timePendingBack();
   stopWatchingIfIdle();
 };
 
+/** Notes that the player moved on from the ad, so its #google_vignette entry is an old one. */
+export const leaveAdBreak = () => {
+  adBreakLeft = true;
+};
+
 const sync = (event) => {
   if (location.hash === AD_HASH) {
     // Stepping Forward onto an old #google_vignette entry: show the screen it came from, and let
     // the next move reuse the entry.
-    if (!adBreakActive && !vignetteWaiters) history.replaceState({ [REUSE]: true }, '', routeHash());
+    if ((!adBreakActive || adBreakLeft) && !vignetteWaiters) {
+      history.replaceState({ [REUSE]: true }, '', routeHash());
+      if (adBreakActive) armGuard();
+    }
     return;
   }
   const next = parse();
@@ -164,7 +181,14 @@ const sync = (event) => {
     clearPendingBack();
     if (to && !samePath(next, to)) {
       // The ad's Back landed under the screen go() already put in its place: step back onto it.
-      bounce = { to, timer: setTimeout(clearBounce, 1000) };
+      // If a press cancels that step, show the screen the address ended on.
+      bounce = {
+        to,
+        timer: setTimeout(() => {
+          clearBounce();
+          sync();
+        }, 1000),
+      };
       history.forward();
       return;
     }
@@ -199,9 +223,7 @@ export const go = (path = '', { replace = false } = {}) => {
     pendingBack.to = next;
     timePendingBack();
   }
-  watchScriptBack();
-  guard ??= { timer: null };
-  timeGuard();
+  armGuard();
 };
 
 /**

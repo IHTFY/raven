@@ -753,4 +753,57 @@ describe('full-screen ad breaks', () => {
     expect(back).toHaveBeenCalledTimes(1);
     expect(location.hash).toBe('#/practice');
   });
+
+  it('replaces the ad’s old entry when the player returns to it after leaving, and still drops its late Back', async () => {
+    vi.useFakeTimers();
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { LATE_BACK_MS, route } = await import('../src/lib/router.svelte.js');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const step = (hash) => {
+      history.replaceState(null, '', `/${hash}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    step('#/test/abc');
+    breakThen(game(() => route.path[0] === 'test'));
+    ads.ask.beforeAd();
+    location.hash = 'google_vignette';
+    // Back twice, then Forward twice, before the loader answers.
+    step('#/test/abc');
+    step('#/practice');
+    step('#/test/abc');
+    step('#google_vignette');
+    expect(location.hash).toBe('#/test/abc');
+    expect(route.path).toEqual(['test', 'abc']);
+    // However long the loader takes, the ad's Back must not undo a move.
+    vi.advanceTimersByTime(LATE_BACK_MS * 2);
+    history.back();
+    expect(back).not.toHaveBeenCalled();
+    ads.ask.afterAd();
+    ads.finish(true);
+    await vi.advanceTimersByTimeAsync(LATE_BACK_MS);
+    history.back();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the entry of the next ad after the player left an earlier one', async () => {
+    const ads = breakLoader();
+    const { breakThen } = await loadAds();
+    const { route } = await import('../src/lib/router.svelte.js');
+    const step = (hash) => {
+      history.replaceState(null, '', `/${hash}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    step('#/test/abc');
+    breakThen(game(() => route.path[0] === 'test'));
+    ads.ask.beforeAd();
+    step('#/practice');
+    step('#/test/abc');
+    breakThen(game(() => route.path[0] === 'test'));
+    ads.ask.beforeAd();
+    step('#google_vignette');
+    expect(location.hash).toBe('#google_vignette');
+    // End the second ad so its click blocker does not outlive this test.
+    step('#/practice');
+  });
 });
