@@ -285,6 +285,41 @@ it('opens the saved results of an older test of yours after you started another 
   expect(document.querySelector('.score')).not.toBe(null);
 });
 
+/** Opens test abc after its later attempt was replaced by def, with these results of abc saved. */
+const openAfterRetake = (results) =>
+  open('#/test/abc', {
+    test: { ...aTest(), seed: 'def', started: 9000 },
+    history: results,
+    begun: [{ seed: 'def', date: 9000, generator: GENERATOR }, { seed: 'abc', date: 3000, generator: GENERATOR }],
+  });
+
+it('does not show an older attempt’s result for a retake of the same test that was replaced before it was finished', async () => {
+  // The older attempt ran on in another tab and finished after the retake began.
+  await openAfterRetake([reviewable('abc', 1000, 5000)]);
+  expect(document.querySelector('.score')).toBe(null);
+  expect(document.body.textContent).not.toContain('Someone shared test');
+  expect(document.body.textContent).toContain('Start it again');
+  // The finished attempt still opens from its own dated link.
+  goTo('#/history/5000/abc');
+  expect(document.querySelector('.score')).not.toBe(null);
+});
+
+it('shows the result of the retake when that is the attempt that was finished', async () => {
+  await openAfterRetake([{ ...reviewable('abc', 3000, 5000), seconds: 77 }]);
+  expect(document.querySelector('.score').textContent).toContain(duration(77));
+});
+
+it('shows the retake’s result when the older attempt finished after it', async () => {
+  await openAfterRetake([{ ...reviewable('abc', 1000, 6000), seconds: 55 }, { ...reviewable('abc', 3000, 5000), seconds: 77 }]);
+  expect(document.querySelector('.score').textContent).toContain(duration(77));
+});
+
+it('still opens a result saved before results kept their start time', async () => {
+  const { started, ...old } = reviewable('abc', 1000, 5000);
+  await openAfterRetake([old]);
+  expect(document.querySelector('.score')).not.toBe(null);
+});
+
 it('goes home, without a shared-test invitation, for an older test of yours that cannot be reviewed', async () => {
   await open('#/test/abc', { history: [{ ...resultOf('abc', 1000, 5000), generator: GENERATOR }] });
   expect(document.body.textContent).not.toContain('Someone shared test');

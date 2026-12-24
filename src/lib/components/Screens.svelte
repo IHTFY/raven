@@ -3,7 +3,7 @@
   import { isSeed } from '../engine/rng.js';
   import { rise } from '../motion.js';
   import { route } from '../router.svelte.js';
-  import { canReview, expireTest, hasBegun, pastTest, resultKey, store } from '../state.svelte.js';
+  import { begunAt, canReview, expireTest, pastTest, resultKey, store } from '../state.svelte.js';
   import History from './History.svelte';
   import Stats from './Stats.svelte';
   import Home from './Home.svelte';
@@ -27,12 +27,14 @@
       const test = store.test;
       if (test && (!seed || seed === test.seed)) return { screen: test.finished ? 'results' : 'quiz', key: test.seed };
       // A seed already taken isn't a shared test, so an older entry (Back, a saved link) opens its result. Another generator built a different test from that seed.
-      const taken = isSeed(seed) ? store.history.filter((h) => h.seed === seed && h.generator === GENERATOR) : [];
+      // Starting the test again makes an earlier attempt's result the wrong one here, so that opens only from the history. Old results without a start time are kept.
+      const begun = isSeed(seed) ? begunAt(seed) : null;
+      const taken = isSeed(seed) ? store.history.filter((h) => h.seed === seed && h.generator === GENERATOR && !(begun > h.started)) : [];
       const past = taken.find(canReview);
       if (past) return { screen: 'past', key: resultKey(past), past };
       if (taken.length) return { screen: 'home' };
       // A test of yours left unfinished, replaced by a newer one here or in another tab, isn't someone else's either.
-      if (isSeed(seed)) return { screen: 'home', shared: seed, own: hasBegun(seed) };
+      if (isSeed(seed)) return { screen: 'home', shared: seed, own: begun !== null };
     }
     return { screen: 'home' };
   });
