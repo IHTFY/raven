@@ -2,7 +2,7 @@
   import { GENERATOR } from '../engine/generate.js';
   import { isSeed } from '../engine/rng.js';
   import { rise } from '../motion.js';
-  import { route } from '../router.svelte.js';
+  import { go, route } from '../router.svelte.js';
   import { canReview, expireTest, hasBegun, pastTest, resultKey, store } from '../state.svelte.js';
   import History from './History.svelte';
   import Stats from './Stats.svelte';
@@ -13,6 +13,13 @@
 
   // A test left open in another visit may have run out of time meanwhile.
   expireTest();
+
+  // Every seed made here is lower case, so capitals in a link are a retyping slip. A test already started under capitals keeps them.
+  $effect.pre(() => {
+    const [page, seed, ...rest] = route.path;
+    if (page !== 'test' || !isSeed(seed) || seed === seed.toLowerCase()) return;
+    if (![store.test, ...store.history, ...store.begun].some((x) => x?.seed === seed)) go(['test', seed.toLowerCase(), ...rest].join('/'), { replace: true });
+  });
 
   const view = $derived.by(() => {
     const [page, seed, pastSeed] = route.path;

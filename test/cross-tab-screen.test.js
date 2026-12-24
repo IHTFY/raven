@@ -353,6 +353,30 @@ it('still shows the shared-test invitation for a seed you started with an older 
   expect(document.body.textContent).toContain('Someone shared test');
 });
 
+it('opens the same test from a link retyped with capital letters', async () => {
+  await open('#/test/AbC', {});
+  expect(location.hash).toBe('#/test/abc');
+  expect(document.body.textContent).toContain('Someone shared test abc');
+  tapButton('Take this test');
+  expect(state.store.test.seed).toBe('abc');
+  // A link opened while the app is up goes the same way, here to the test now running.
+  goTo('#/test/ABC');
+  expect(location.hash).toBe('#/test/abc');
+  expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+});
+
+it('keeps a test you already took under capital letters', async () => {
+  await open('#/test/AbC', { history: [reviewable('AbC', 1000, 5000)] });
+  expect(location.hash).toBe('#/test/AbC');
+  expect(document.querySelector('.score')).not.toBe(null);
+  svelte.unmount(app);
+  for (const listener of listeners.splice(0)) window.removeEventListener('storage', listener);
+  document.body.innerHTML = '';
+  await open('#/test/AbC', { test: { ...aTest(), seed: 'AbC' } });
+  expect(location.hash).toBe('#/test/AbC');
+  expect(document.querySelector('[aria-label="Option A"]')).not.toBe(null);
+});
+
 it('asks again on Home when another tab finished the warned test and started a new one before the second tap', async () => {
   const test = aTest();
   await open('#/', { test });
