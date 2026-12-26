@@ -435,6 +435,25 @@ describe('router and #google_vignette', () => {
     expect(route.path).toEqual(['test', 'abc']);
   });
 
+  it('shows the screen in the address when a Back press cancels the step Forward', async () => {
+    vi.useFakeTimers();
+    const { go, route, setAdBreak } = await loadRouter('#/test/abc');
+    vi.spyOn(history, 'back').mockImplementation(() => {});
+    vi.spyOn(history, 'forward').mockImplementation(() => {});
+    setAdBreak(true);
+    history.replaceState(null, '', '/#google_vignette');
+    history.back();
+    go('practice');
+    // The ad's Back lands and the router steps Forward, but the player's Back lands instead.
+    history.replaceState(null, '', '/#/test/abc');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    history.replaceState(null, '', '/#/test/xyz');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(1000);
+    expect(location.hash).toBe('#/test/xyz');
+    expect(route.path).toEqual(['test', 'xyz']);
+  });
+
   it('watches script Backs from the start of a break and stops once nothing needs it', async () => {
     vi.useFakeTimers();
     const { afterVignette, setAdBreak } = await loadRouter('#/test/abc');
