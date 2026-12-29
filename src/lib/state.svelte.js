@@ -636,8 +636,8 @@ export const canReview = (h) => Array.isArray(h.answers) && h.answers.length ===
 /** The past test a link names. Links made before results had keys carry only the date. */
 export const pastTest = (date, seed) => store.history.find((h) => String(h.date) === String(date) && (seed === undefined || h.seed === seed)) ?? null;
 
-/** Whether this player started a test from this seed that the current generator builds, finished or not. */
-export const hasBegun = (seed) => store.begun.some((b) => b.seed === seed && b.generator === GENERATOR);
+/** When this player last started the test the current generator builds from this seed, finished or not; null if never. */
+export const begunAt = (seed) => store.begun.find((b) => b.seed === seed && b.generator === GENERATOR)?.date ?? null;
 
 /** A test left open past its deadline ends at the deadline. */
 export function expireTest() {
