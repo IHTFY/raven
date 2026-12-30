@@ -74,6 +74,30 @@ describe('when a puzzle can’t be built', () => {
     expect(button('Take the test')).toBeDefined();
   });
 
+  it('leaves an expired test that failed at startup unfinished, so a reload still scores it', async () => {
+    const test = aTest({ started: 1000, deadline: 2000 });
+    const { store } = await open({ saved: { test }, hash: '#/', broken: { test: true } });
+    expect(document.body.textContent).toContain('Couldn’t build');
+    expect(store.test).toEqual(test);
+    expect(JSON.parse(localStorage.getItem('raven')).test).toEqual(test);
+    svelte.unmount(app);
+    // Reloading instead of clearing, once the test builds, records its result.
+    vi.doUnmock('../src/lib/engine/generate.js');
+    const reloaded = await open({ hash: '#/' });
+    expect(reloaded.store.test.finished).toBe(2000);
+    expect(reloaded.store.history.map((h) => h.date)).toEqual([2000]);
+  });
+
+  it('clears the expired test that failed at startup on the practice route', async () => {
+    const test = aTest({ started: 1000, deadline: 2000 });
+    const { store } = await open({ saved: { test, practice: aPractice }, hash: '#/practice', broken: { test: true } });
+    button('Clear it and go home').click();
+    svelte.flushSync();
+    expect(store.practice).toEqual(aPractice);
+    expect(store.test).toBeNull();
+    expect(JSON.parse(localStorage.getItem('raven'))).toMatchObject({ test: null, practice: aPractice });
+  });
+
   it('shows the way out for a practice puzzle that can’t be built, and clears only the practice', async () => {
     const { store } = await open({
       saved: { practice: aPractice, test: aTest() },

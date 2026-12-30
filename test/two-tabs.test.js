@@ -387,8 +387,8 @@ describe('a save merges with what storage holds', () => {
       localStorage.setItem('raven', whole({ test: aTest(), practice: aPractice() }));
       const a = await openTab();
       const b = await openTab();
-      a.clearUnbuildable('practice');
-      a.clearUnbuildable('test');
+      a.clearUnbuildable({ kind: 'practice', ...a.store.practice });
+      a.clearUnbuildable({ kind: 'test', ...a.store.test });
       a.flushSync();
       if (heardFirst) b.hear();
       b.store.theme = 'dark';
@@ -404,11 +404,86 @@ describe('a save merges with what storage holds', () => {
     });
   }
 
+  it('keeps a same-seed retake and the next practice puzzle even before their storage event', async () => {
+    const test = aTest();
+    const practice = aPractice();
+    localStorage.setItem('raven', whole({ test, practice }));
+    const tab = await openTab();
+    const retake = aTest({ started: test.started + 1 });
+    const next = aPractice({ count: practice.count + 1 });
+    localStorage.setItem('raven', whole({ test: retake, practice: next }));
+    tab.clearUnbuildable({ kind: 'practice', ...practice });
+    tab.clearUnbuildable({ kind: 'test', ...test });
+    tab.flushSync();
+    expect(saved()).toMatchObject({ test: retake, practice: next });
+  });
+
+  it('keeps a practice puzzle another tab reached at a different difficulty', async () => {
+    const practice = aPractice();
+    localStorage.setItem('raven', whole({ practice }));
+    const tab = await openTab();
+    // The tabs answered the previous puzzle differently, so the same count has a different puzzle.
+    const other = aPractice({ target: practice.target + 0.5, choice: 1 });
+    localStorage.setItem('raven', whole({ practice: other }));
+    tab.clearUnbuildable({ kind: 'practice', ...practice });
+    tab.flushSync();
+    expect(saved().practice).toEqual(other);
+  });
+
+  it('keeps the next practice puzzle another tab saves just after this tab clears the failed one', async () => {
+    const practice = aPractice();
+    localStorage.setItem('raven', whole({ practice }));
+    const tab = await openTab();
+    tab.clearUnbuildable({ kind: 'practice', ...practice });
+    // Another tab's save lands before this tab's next save, and its storage event comes later.
+    const next = aPractice({ count: practice.count + 1, done: practice.done + 1 });
+    localStorage.setItem('raven', whole({ practice: next }));
+    tab.flushSync();
+    expect(saved().practice).toEqual(next);
+    expect(tab.store.practice).toEqual(next);
+  });
+
+  it('keeps the next practice puzzle a tab moved on to before hearing that another tab cleared the failed one', async () => {
+    localStorage.setItem('raven', whole({ practice: aPractice() }));
+    const a = await openTab();
+    const b = await openTab();
+    // The other tab answers the puzzle, then this tab fails to build it and clears it.
+    b.store.practice.choice = 1;
+    b.store.practice.done += 1;
+    b.flushSync();
+    a.clearUnbuildable({ kind: 'practice', ...a.store.practice });
+    a.flushSync();
+    expect(saved().practice).toBe(null);
+    // Before hearing of that, the other tab goes on to the next puzzle, a different one from the one cleared.
+    b.store.practice.count += 1;
+    b.store.practice.choice = null;
+    b.store.practice.target = 2.8;
+    b.flushSync();
+    const next = aPractice({ count: 4, target: 2.8, done: 4 });
+    expect(b.store.practice).toEqual(next);
+    expect(saved().practice).toEqual(next);
+    a.hear();
+    expect(a.store.practice).toEqual(next);
+  });
+
+  it('keeps a cleared practice puzzle cleared when another tab answered it before hearing of the clear', async () => {
+    localStorage.setItem('raven', whole({ practice: aPractice() }));
+    const a = await openTab();
+    const b = await openTab();
+    a.clearUnbuildable({ kind: 'practice', ...a.store.practice });
+    a.flushSync();
+    b.store.practice.choice = 1;
+    b.store.practice.done += 1;
+    b.flushSync();
+    expect(saved().practice).toBe(null);
+    expect(b.store.practice).toBe(null);
+  });
+
   it('takes the practice another tab started after clearing the old one', async () => {
     localStorage.setItem('raven', whole({ practice: aPractice() }));
     const a = await openTab();
     const b = await openTab();
-    a.clearUnbuildable('practice');
+    a.clearUnbuildable({ kind: 'practice', ...a.store.practice });
     a.startPractice();
     a.flushSync();
     const seed = a.store.practice.seed;
@@ -581,7 +656,7 @@ describe('a save merges with what storage holds', () => {
     b.flushSync();
     a.hear();
     expect(a.store.test.seed).toBe('first');
-    a.clearUnbuildable('test');
+    a.clearUnbuildable({ kind: 'test', ...a.store.test });
     a.flushSync();
     expect(saved().test.seed).toBe('second');
     expect(a.store.test.seed).toBe('second');

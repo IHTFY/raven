@@ -4,6 +4,7 @@
  * a seed always rebuilds the same ones.
  */
 
+import { afterBreak } from './ads.js';
 import { EASIEST, GENERATOR, GROUPS, HARDEST, TEST_LENGTH, generatePuzzle, testBuilder } from './engine/generate.js';
 import { isSeed, randomSeed } from './engine/rng.js';
 import { go, route } from './router.svelte.js';
@@ -272,16 +273,23 @@ function mergeTest(mine, theirs, results) {
   return { shown: stored === mine || stays ? mine : theirs, stored };
 }
 
+/** What builds a practice puzzle: the same key builds the same puzzle. */
+const puzzleKey = (p) => p && JSON.stringify([p.seed, p.count, p.target, p.group]);
+
 /** One practice session from this tab's and storage's. */
 function mergePractice(mine, theirs) {
   const before = base.practice;
   if (same(theirs, before)) return mine;
   if (same(mine, before)) return theirs;
-  // Both changed. A session cleared in one tab stays cleared, and one started since replaces the old one.
-  const isNew = (p) => p !== null && p.seed !== before?.seed;
-  if (!mine || !theirs || mine.seed !== theirs.seed) {
+  // Both changed. A puzzle cleared in one tab stays cleared, but a different puzzle the other tab has gone on to since stays.
+  if (!mine || !theirs) {
+    const other = mine ?? theirs;
+    return other && puzzleKey(other) !== puzzleKey(before) ? other : null;
+  }
+  // A session started since replaces the old one.
+  if (mine.seed !== theirs.seed) {
+    const isNew = (p) => p.seed !== before?.seed;
     if (isNew(mine) !== isNew(theirs)) return isNew(mine) ? mine : theirs;
-    if (!mine || !theirs) return null;
     // Two sessions started at once: every tab keeps the same one.
     return mine.done > theirs.done || (mine.done === theirs.done && mine.seed > theirs.seed) ? mine : theirs;
   }
@@ -346,9 +354,18 @@ function sync(heard) {
   };
   for (const [key, value] of Object.entries(shown)) if (value !== mine[key] && !same(value, mine[key])) store[key] = value;
   // A test this tab had on screen, replaced by another tab's new one, hands its route over: the old seed would read as a shared test.
+  // While a full-screen ad is showing, defer the handoff until the break and its #google_vignette entry clear.
   if (mine.test && shown.test && shown.test.seed !== mine.test.seed) {
-    const [page, seed] = untrack(() => route.path);
-    if (page === 'test' && seed === mine.test.seed) go(`test/${shown.test.seed}`, { replace: true });
+    const at = untrack(() => route.path);
+    const [page, seed] = at;
+    if (page === 'test' && seed === mine.test.seed) {
+      // Only if the route has not moved since: a step away and back, even to this test, cancels it.
+      afterBreak(() => {
+        if (untrack(() => route.path) === at && store.test && store.test.seed !== seed) {
+          go(`test/${store.test.seed}`, { replace: true });
+        }
+      });
+    }
   }
 
   let stored = { ...shown, test: test.stored };
@@ -455,6 +472,22 @@ export function puzzlesFor(seed) {
   return puzzles;
 }
 
+// The route and the saved work can both change before the error screen's button is tapped.
+function buildFor(kind, record, build) {
+  try {
+    return build();
+  } catch (cause) {
+    const error = new Error('Could not build puzzle', { cause });
+    const { seed, started, count, target, group } = record;
+    error.failed = { kind, seed, started, count, target, group };
+    throw error;
+  }
+}
+
+export function testPuzzles(test, kind = 'test') {
+  return buildFor(kind, test, () => puzzlesFor(test.seed));
+}
+
 let upcoming = randomSeed();
 
 /**
@@ -498,7 +531,7 @@ export function startTest(seed = upcoming) {
   go(`test/${seed}`);
 }
 
-export const scoreOf = (test) => puzzlesFor(test.seed).filter((p, i) => test.answers[i] === p.answer).length;
+export const scoreOf = (test) => testPuzzles(test).filter((p, i) => test.answers[i] === p.answer).length;
 
 export const isRunning = (test) => test && !test.finished;
 
@@ -524,6 +557,11 @@ export function secondTap() {
   return {
     /** Whether `button` (the seed it starts, unless named otherwise in `begin`) is showing its warning. */
     confirming,
+    /** Sync with storage and return whether no test is running here or in another tab. */
+    clear() {
+      sync();
+      return attempt() === null;
+    },
     /** Warn, or start the test with `seed` (the next new test when it's left out). Name `button` when two buttons start the same seed. */
     begin(seed, button = seed) {
       // Another tab's save can be in storage before its event reaches this tab.
@@ -570,8 +608,9 @@ export function finishTest() {
   const test = store.test;
   if (!sameAttempt(test, mine)) return false;
   if (test.finished) return true;
+  // Built first: a test that can't be built stays unfinished, rather than saved as finished with no result.
+  const puzzles = testPuzzles(test);
   test.finished = Math.min(Date.now(), test.deadline);
-  const puzzles = puzzlesFor(test.seed);
   store.history = [
     {
       seed: test.seed,
@@ -598,19 +637,24 @@ export const canReview = (h) => Array.isArray(h.answers) && h.answers.length ===
 /** The past test a link names. Links made before results had keys carry only the date. */
 export const pastTest = (date, seed) => store.history.find((h) => String(h.date) === String(date) && (seed === undefined || h.seed === seed)) ?? null;
 
-/** Whether this player started a test from this seed that the current generator builds, finished or not. */
-export const hasBegun = (seed) => store.begun.some((b) => b.seed === seed && b.generator === GENERATOR);
+/** When this player last started the test the current generator builds from this seed, finished or not; null if never. */
+export const begunAt = (seed) => store.begun.find((b) => b.seed === seed && b.generator === GENERATOR)?.date ?? null;
 
 /** A test left open past its deadline ends at the deadline. */
 export function expireTest() {
   if (isRunning(store.test) && Date.now() >= store.test.deadline) finishTest();
 }
 
-/** Drop the saved work whose seed can't be built: the practice if that's the screen that failed, the test otherwise. A past result ('history') isn't saved work, so both are kept. */
-export function clearUnbuildable(page) {
-  if (page === 'history') return;
-  if (page === 'practice') store.practice = null;
-  else store.test = null;
+/** Keep past results and any replacement saved since the build failed. */
+export function clearUnbuildable(failed) {
+  if (failed?.kind !== 'test' && failed?.kind !== 'practice') return;
+  // Another tab's save can arrive before its storage event.
+  untrack(sync);
+  if (failed.kind === 'test') {
+    if (sameAttempt(store.test, failed)) store.test = null;
+  } else if (['seed', 'count', 'target', 'group'].every((key) => store.practice?.[key] === failed[key])) {
+    store.practice = null;
+  }
 }
 
 // Practice gets harder after a right answer and easier after a miss.
@@ -621,7 +665,7 @@ export function startPractice() {
   store.practice ??= { seed: randomSeed(), count: 0, target: EASIEST, right: 0, done: 0, choice: null, group: null };
 }
 
-export const practicePuzzle = (p) => generatePuzzle(`${p.seed}/${p.count}`, p.target, p.group);
+export const practicePuzzle = (p) => buildFor('practice', p, () => generatePuzzle(`${p.seed}/${p.count}`, p.target, p.group));
 
 /** Levels 1 to 10 for showing the difficulty. */
 export const levelOf = (target) => 1 + Math.round(((target - EASIEST) / (HARDEST - EASIEST)) * 9);

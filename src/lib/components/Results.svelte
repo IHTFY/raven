@@ -1,9 +1,10 @@
 <script>
   // @ts-nocheck -- existing strict-lint exception, tracked in #99
-  import { noteGameFinished } from '../ads.js';
-  import { go, shareUrl } from '../router.svelte.js';
+  import { onDestroy } from 'svelte';
+  import { breakDue, breakThen, noteGameFinished } from '../ads.js';
+  import { go, route, shareUrl } from '../router.svelte.js';
   import { duration, shortDate } from '../format.js';
-  import { elapsed, prepareTest, puzzlesFor, secondTap, store } from '../state.svelte.js';
+  import { elapsed, prepareTest, testPuzzles, secondTap, store } from '../state.svelte.js';
   import { benchmarkOf } from '../benchmarks.js';
   import AdBox from './AdBox.svelte';
   import CountUp from './CountUp.svelte';
@@ -15,14 +16,15 @@
   /** `past` is a test from the history; without it, these are the results of the test just finished. */
   let { past = null } = $props();
 
-  const test = past ?? {
+  const result = past;
+  const test = result ?? {
     seed: store.test.seed,
     answers: store.test.answers,
     seconds: elapsed(store.test),
     timedOut: store.test.finished >= store.test.deadline,
     date: store.test.finished,
   };
-  const puzzles = puzzlesFor(test.seed);
+  const puzzles = result ? testPuzzles(result, 'history') : testPuzzles(store.test);
   const benchmark = benchmarkOf(test.seed);
   const outcome = (i) => (test.answers[i] == null ? 'blank' : test.answers[i] === puzzles[i].answer ? 'right' : 'wrong');
   const score = puzzles.filter((_, i) => outcome(i) === 'right').length;
@@ -46,6 +48,34 @@
 
   // Lets Home carry an ad from here on.
   if (!past) noteGameFinished();
+
+  // Check once as these results open: when a full-screen ad is due, skip this screen's own box and
+  // show the break before the next test; otherwise show the box and skip any break that comes due
+  // while these results stay open. Past results get neither.
+  const breakNext = !result && breakDue();
+
+  let alive = true;
+  onDestroy(() => (alive = false));
+  // Still on this test's route. Another tab replacing the test remounts this screen as a past result.
+  const onScreen = () => {
+    const [page, seed] = route.path;
+    return page === 'test' && (!seed || seed === test.seed);
+  };
+  // And the test is still this tab's latest, so starting the next one makes sense.
+  const here = () => alive && onScreen() && store.test?.seed === test.seed && store.test?.finished === test.date;
+
+  function newTest() {
+    if (!breakNext) return restart.begin();
+    // Another tab may have started a test since; skip the break so no ad runs over a running timer.
+    if (!restart.clear()) return here() ? restart.begin() : undefined;
+    breakThen({
+      here,
+      onScreen,
+      // So no key press reaches the button under the ad.
+      pause: () => document.activeElement?.blur(),
+      go: () => restart.begin(),
+    });
+  }
 
   async function share() {
     const url = shareUrl(test.seed);
@@ -96,13 +126,13 @@
     <p class="muted small">Tap a puzzle to see the answer and why.</p>
 
     <footer>
-      <button class="btn big primary" onclick={() => restart.begin()}>{restart.confirming() ? 'Tap again to start over' : 'New test'}</button>
+      <button class="btn big primary" onclick={newTest}>{restart.confirming() ? 'Tap again to start over' : 'New test'}</button>
       <button class="btn big" onclick={() => go('practice')}>Practice</button>
     </footer>
   </main>
 
-  <!-- One ad per finished test (coming back to these results asks for no new one), 50 px or more from the buttons: beside the results on wide windows, below them on phones. The box keeps its size whether or not an ad fills it. -->
-  {#if !past}<AdBox screen="results" adKey="{test.seed}/{test.date}" />{/if}
+  <!-- One ad per finished test (coming back to these results asks for no new one), 50 px or more from the buttons: beside the results on wide windows, below them on phones. Skipped when a full-screen ad may follow New test. The box keeps its size whether or not an ad fills it. -->
+  {#if !past && !breakNext}<AdBox screen="results" adKey="{test.seed}/{test.date}" />{/if}
 </div>
 
 {#if reviewing != null}
@@ -178,6 +208,7 @@
 
   .parts {
     align-self: stretch;
+    container-type: inline-size;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 14px;
@@ -193,8 +224,8 @@
     font-size: 0.85rem;
   }
 
-  /* The label and the count don't fit side by side on a narrow phone. */
-  @media (max-width: 351px) {
+  /* The label and the count don't fit side by side on a narrow phone, or with larger text. Measured in the text's size: 320 px at 16 px text. */
+  @container (width < 20em) {
     .part {
       flex-direction: column;
       align-items: center;

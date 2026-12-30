@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "lint": "eslint . && knip",
     "typecheck": "svelte-check --tsconfig ./jsconfig.json",
     "check": "eslint . && knip && svelte-check --tsconfig ./jsconfig.json && vitest run && vite build",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",

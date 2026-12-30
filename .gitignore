@@ -1,6 +1,8 @@
 /node_modules/
 /dist/
 /.local/
+/test-results/
+/playwright-report/
 /Matrices-master/
 
 .DS_Store

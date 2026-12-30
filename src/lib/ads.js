@@ -1,5 +1,7 @@
 // @ts-nocheck -- existing strict-lint exception, tracked in #99
-// The ads on the Results and Home screens and beside the puzzles come from the
+import { afterVignette, leaveAdBreak, setAdBreak } from './router.svelte.js';
+
+// The ads on the Results and Home screens, beside the puzzles, and between tests come from the
 // shared IHTFY loader, which ihtfy.com serves for all the games (its source is
 // in the IHTFY/com.ihtfy repo). Nothing ad-related loads before the player's
 // first tap or key press: the loader arrives when a test or practice starts or
@@ -31,11 +33,13 @@ export const noteGameFinished = () => {
  * and, once a game has finished in this tab, Home carry one; the test and
  * practice screens never do on a phone (the rail beside them is `PlayAd`'s). A
  * visitor who may have bought ad-free gets none, and no space is held for it,
- * until the loader has found the token invalid.
+ * until the loader has found the token invalid. Results also skips its box when
+ * a full-screen ad may follow (`breakNext`): one ad at a time.
  */
-export function screenAdSlot(screen) {
+export function screenAdSlot(screen, { breakNext = false } = {}) {
   if (holdsToken()) return null;
-  if (screen === 'results' || (screen === 'home' && gameFinished)) return RESULTS_AD_SLOT;
+  if (screen === 'results' && !breakNext) return RESULTS_AD_SLOT;
+  if (screen === 'home' && gameFinished) return RESULTS_AD_SLOT;
   return null;
 }
 
@@ -145,9 +149,145 @@ export function loadForBuyer() {
 export function showAd(box, key) {
   if (!navigator.onLine) return;
   load().then(
-    () => window.ihtfyAds.show(box, key),
+    () => {
+      // A blocker can answer with an empty script.
+      if (!window.ihtfyAds?.show) return;
+      // First, since AdSense must load with what a full-screen ad needs. Raven has no sound.
+      window.ihtfyAds.prepareBreaks?.({ sound: false });
+      window.ihtfyAds.show(box, key);
+    },
     () => {},
   );
+}
+
+/** Whether a full-screen ad may come before the next test. */
+export const breakDue = () =>
+  !holdsToken() && typeof window.ihtfyAds?.adBreak === 'function' && Boolean(window.ihtfyAds?.breakReady?.());
+
+// An ad blocker can hide the ad once it has started, leaving the game in view and waiting.
+// A press of a game button this long after the start shows that.
+const AD_COVERS_MS = 2000;
+// The loader answers within a second whether an ad will start; past this the game stops waiting,
+// moves on without an ad, and refuses a late start.
+const ASK_MS = 2000;
+// The loader settles soon after afterAd(); past this the router stops treating the break as active.
+const SETTLE_MS = 2000;
+let onBreak = false;
+let breakWaiters = [];
+let breaks = 0;
+
+const flushWaiters = () => {
+  if (onBreak) return;
+  const waiters = breakWaiters.splice(0);
+  if (!waiters.length) return;
+  afterVignette(() => {
+    for (const fn of waiters) fn();
+  });
+};
+
+/** Runs `fn` once no full-screen ad break or #google_vignette entry is active, or right away when neither is. */
+export function afterBreak(fn) {
+  if (!onBreak) return afterVignette(fn);
+  breakWaiters.push(fn);
+}
+
+/**
+ * Shows a full-screen ad, if one is ready, and then calls `go`; with none it calls it at once.
+ * `pause` runs as the ad starts and `resume` as it ends. `onScreen` says whether the player is still
+ * on the screen that asked; `here` adds whether `go` still makes sense there (it defaults to
+ * `onScreen`). If the player has left by the time the ad would start, or the loader takes too long
+ * to answer, the ad is refused; if `here` is false when the wait ends, `go` is skipped. Until the ad covers
+ * the game, the game takes no clicks. If it turns out not to cover it, the next button pressed ends
+ * the wait and does its own work instead of `go`. Waits for a #google_vignette hash entry to step
+ * back before calling `go`, so Google's late history.back() cannot undo the new route.
+ */
+export function breakThen({ here, onScreen = here, pause = () => {}, resume = () => {}, go }) {
+  if (onBreak) return;
+  if (!breakDue()) return go();
+  onBreak = true;
+  // The router watches for the ad's history.back() until the loader has answered for good.
+  const id = ++breaks;
+  let released = false;
+  // Once only: a second setAdBreak(false) would restart the router's late-Back guard.
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (breaks === id) setAdBreak(false);
+  };
+  setAdBreak(true);
+  let over = false;
+  let started;
+  let asking;
+  const cleanup = (deferWaiters = false) => {
+    onBreak = false;
+    clearTimeout(asking);
+    removeEventListener('click', onClick, { capture: true });
+    removeEventListener('hashchange', onMove);
+    removeEventListener('popstate', onMove);
+    if (deferWaiters) setTimeout(flushWaiters, 0);
+    else flushWaiters();
+  };
+  const end = (moveOn = true) => {
+    if (over) return;
+    over = true;
+    if (started !== undefined) resume();
+    // Ended before the ad started: a late beforeAd() refuses it, so no ad can come.
+    else release();
+    if (!moveOn) leaveAdBreak();
+    if (!moveOn || !here()) return cleanup(!moveOn);
+    afterVignette(() => {
+      cleanup();
+      if (here()) go();
+    });
+  };
+  // No answer yet: move on without the ad, and a late beforeAd() refuses it.
+  asking = setTimeout(() => {
+    if (started === undefined) end();
+  }, ASK_MS);
+  // The player left with Back, or a link, before the ad started or while it hid.
+  const onMove = () => {
+    if (!onScreen()) end(false);
+  };
+  const onClick = (event) => {
+    const target = event.target;
+    if (!target?.closest?.('#app')) return;
+    // The player left the screen while Google was answering, while the ad was up, or while waiting
+    // for vignette cleanup. Another tab replacing the test leaves the player on it, so clicks stay blocked.
+    if (!onScreen()) {
+      end(false);
+      return;
+    }
+    if (over || started === undefined || performance.now() - started < AD_COVERS_MS) {
+      event.stopPropagation();
+      event.preventDefault();
+    } else if (target.closest('button')) end(false);
+  };
+  addEventListener('click', onClick, { capture: true });
+  addEventListener('hashchange', onMove);
+  addEventListener('popstate', onMove);
+  const settle = () => {
+    end();
+    release();
+  };
+  // A loader that throws instead of answering counts as no ad.
+  new Promise((resolve) => {
+    resolve(
+      window.ihtfyAds.adBreak({
+        type: 'next',
+        name: 'next-test',
+        beforeAd() {
+          if (over || !here() || holdsToken()) return false;
+          started = performance.now();
+          pause();
+        },
+        afterAd() {
+          end();
+          // A loader that never settles must not leave the router blocking script Backs for good.
+          setTimeout(release, SETTLE_MS);
+        },
+      }),
+    );
+  }).then(settle, settle);
 }
 
 // The player's first tap or key press. A link straight to a test or practice,
