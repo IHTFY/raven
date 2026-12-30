@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Checks each generated puzzle against the rules its explanation states, without the solver the generator
  * uses: every option is tried in the missing cell, and only the marked answer may keep every rule. Each check

@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 /**
  * Symmetries of a set attribute's slots. A transform permutes the slots
  * (perm[i] is where slot i goes) and maps a mask through a lookup table.

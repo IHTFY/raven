@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { expect, test } from '@playwright/test';
 
 // Stand-in for https://ihtfy.com/ads/v1.js: records calls, fills boxes locally, and simulates

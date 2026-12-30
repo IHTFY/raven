@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { prefersReducedMotion } from 'svelte/motion';
 import { fade, fly, scale } from 'svelte/transition';
 

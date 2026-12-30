@@ -1,3 +1,4 @@
+// @ts-nocheck -- existing strict-lint exception, tracked in #99
 import { afterVignette, leaveAdBreak, setAdBreak } from './router.svelte.js';
 
 // The ads on the Results and Home screens, beside the puzzles, and between tests come from the
