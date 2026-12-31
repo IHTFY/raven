@@ -588,3 +588,29 @@ it('reads capitals in a link as a slip when only an older generator’s test was
   await open('#/test/XyZ', { begun: [{ seed: 'XyZ', date: 1000, generator: GENERATOR - 1 }] });
   expect(location.hash).toBe('#/test/xyz');
 });
+
+it('keeps the capitals of a link that names a generator, since a retyped link would not', async () => {
+  await open(`#/test/AbC/${GENERATOR}`);
+  expect(document.body.textContent).toContain('Someone shared test AbC with you');
+  const entries = history.length;
+  tapButton('Take this test');
+  expect(state.store.test.seed).toBe('AbC');
+  expect(location.hash).toBe('#/test/AbC');
+  expect(history.length).toBe(entries); // Back doesn't stop on the same test twice
+});
+
+it('keeps the capitals of a link to another generator’s test', async () => {
+  await open(`#/test/AbC/${GENERATOR - 1}`);
+  expect(location.hash).toBe(`#/test/AbC/${GENERATOR - 1}`);
+  expect(document.body.textContent).toContain('Someone shared test AbC with you');
+});
+
+it('keeps an invitation to another generator’s test open when another tab replaces your test with the same seed', async () => {
+  const finished = { ...aTest(), started: 1000, finished: 5000 };
+  const hash = `#/test/abc/${GENERATOR - 1}`;
+  await open(hash, { test: finished, history: [reviewable('abc', 1000, 5000)] });
+  otherTabUpdates({ test: { ...aTest(), seed: 'def', started: 9000 } });
+  expect(state.store.test.seed).toBe('def');
+  expect(location.hash).toBe(hash);
+  expect(document.body.textContent).toContain('different version');
+});

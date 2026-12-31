@@ -3,7 +3,7 @@
   import { GENERATOR } from '../engine/generate.js';
   import { isSeed } from '../engine/rng.js';
   import { rise } from '../motion.js';
-  import { go, route } from '../router.svelte.js';
+  import { go, namesOther, route } from '../router.svelte.js';
   import { begunAt, canReview, expireTest, pastTest, resultKey, store } from '../state.svelte.js';
   import History from './History.svelte';
   import Stats from './Stats.svelte';
@@ -15,17 +15,17 @@
   // A test left open in another visit may have run out of time meanwhile.
   expireTest();
 
-  // A link can name the generator its test was built with; older links name none. Another generator's test can't be built here.
-  const namesOther = (version) => /^\d+$/.test(version) && Number(version) !== GENERATOR;
-
   // Put a test link in the form the app itself uses, so starting its test doesn't add a second entry for Back to stop on.
-  // Every seed made here is lower case, so capitals are a retyping slip, unless a test was already started under them.
+  // Every seed made here is lower case, so capitals are a retyping slip, unless a test was already started under them
+  // or the link names a generator, as shared links do. The version then stays until the test starts, to keep the capitals.
   $effect.pre(() => {
     const [page, seed, version] = route.path;
     if (page !== 'test' || !isSeed(seed)) return;
     const started = [store.test, ...[...store.history, ...store.begun].filter((x) => x.generator === GENERATOR)];
-    const path = ['test', started.some((x) => x?.seed === seed) ? seed : seed.toLowerCase()];
-    if (namesOther(version)) path.push(version);
+    const known = seed === seed.toLowerCase() || started.some((x) => x?.seed === seed);
+    const versioned = /^\d+$/.test(version);
+    const path = ['test', known || versioned ? seed : seed.toLowerCase()];
+    if (namesOther(version) || (versioned && !known)) path.push(version);
     if (path.join('/') !== route.path.join('/')) go(path.join('/'), { replace: true });
   });
 
