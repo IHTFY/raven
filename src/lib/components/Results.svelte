@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte';
   import { breakDue, breakThen, noteGameFinished } from '../ads.js';
   import { go, namesOther, route, shareUrl } from '../router.svelte.js';
+  import { share, shareText } from '../share.js';
   import { duration, shortDate } from '../format.js';
   import { elapsed, prepareTest, testPuzzles, secondTap, store } from '../state.svelte.js';
   import { benchmarkOf } from '../benchmarks.js';
@@ -77,18 +78,12 @@
     });
   }
 
-  async function share() {
-    const url = shareUrl(test.seed);
-    const text = `I got ${score}/${puzzles.length} on this pattern test. Can you beat it?`;
-    try {
-      if (navigator.share) await navigator.share({ title: 'Raven', text, url });
-      else {
-        await navigator.clipboard.writeText(`${text} ${url}`);
-        toast = 'Link copied';
-      }
-    } catch (e) {
-      if (e.name !== 'AbortError') toast = 'Couldn’t share the link';
-    }
+  async function shareResult() {
+    /** @type {boolean[]} */
+    const right = puzzles.map((_, i) => outcome(i) === 'right');
+    const sent = await share(shareText(right, shareUrl(test.seed)));
+    if (sent === 'copied') toast = 'Copied';
+    else if (sent === 'failed') toast = 'Couldn’t share';
   }
 </script>
 
@@ -101,7 +96,7 @@
       {:else}
         <button class="icon-btn home" onclick={() => go()} aria-label="Home"><Icon name="home" /></button>
       {/if}
-      <button class="icon-btn share" onclick={share} aria-label="Share this test"><Icon name="share" /></button>
+      <button class="icon-btn share" onclick={shareResult} aria-label="Share this test"><Icon name="share" /></button>
       <p class="big tabular"><CountUp value={score} /><span class="muted">/{puzzles.length}</span></p>
       <p class="muted">{duration(test.seconds)}{test.timedOut ? ' · time ran out' : ''}{past ? ` · ${shortDate(test.date)}` : ''}{benchmark ? ` · ${benchmark.name}` : ''}</p>
     </section>
