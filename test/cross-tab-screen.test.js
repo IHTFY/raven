@@ -539,14 +539,17 @@ it('drops the warning on a benchmark once another tab saved a result it opens in
 it('shares a link that names the generator, and opens it as the same test', async () => {
   const saved = { history: [reviewable('abc', 1000, 5000)] };
   await open('#/test/abc', saved);
-  const share = vi.fn();
+  const share = vi.fn(() => Promise.resolve());
   vi.stubGlobal('navigator', { share });
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
   try {
     document.querySelector('[aria-label="Share this test"]').click();
   } finally {
     vi.unstubAllGlobals();
   }
-  const { hash } = new URL(share.mock.calls[0][0].url);
+  // Everything goes in the text, the link last.
+  expect(Object.keys(share.mock.calls[0][0])).toEqual(['text']);
+  const { hash } = new URL(share.mock.calls[0][0].text.split('\n').at(-1));
   expect(hash).toBe(`#/test/abc/${GENERATOR}`);
   // The player's own link opens their result; someone else is invited to the same test.
   goTo(hash);
