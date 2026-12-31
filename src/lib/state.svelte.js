@@ -7,7 +7,7 @@
 import { afterBreak } from './ads.js';
 import { EASIEST, GENERATOR, GROUPS, HARDEST, TEST_LENGTH, generatePuzzle, testBuilder } from './engine/generate.js';
 import { isSeed, randomSeed } from './engine/rng.js';
-import { go, route } from './router.svelte.js';
+import { go, namesOther, route } from './router.svelte.js';
 import { flushSync, untrack } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
 import { MediaQuery } from 'svelte/reactivity';
@@ -357,8 +357,8 @@ function sync(heard) {
   // While a full-screen ad is showing, defer the handoff until the break and its #google_vignette entry clear.
   if (mine.test && shown.test && shown.test.seed !== mine.test.seed) {
     const at = untrack(() => route.path);
-    const [page, seed] = at;
-    if (page === 'test' && seed === mine.test.seed) {
+    const [page, seed, version] = at;
+    if (page === 'test' && seed === mine.test.seed && !namesOther(version)) {
       // Only if the route has not moved since: a step away and back, even to this test, cancels it.
       afterBreak(() => {
         if (untrack(() => route.path) === at && store.test && store.test.seed !== seed) {
@@ -528,7 +528,9 @@ export function startTest(seed = upcoming) {
     deadline: now + TEST_MINUTES * 60_000,
     finished: null,
   };
-  go(`test/${seed}`);
+  // A shared link to this test may still name its generator: replace that entry, so Back doesn't stop on the test twice.
+  const [page, at, version] = route.path;
+  go(`test/${seed}`, { replace: page === 'test' && at === seed && !namesOther(version) });
 }
 
 export const scoreOf = (test) => testPuzzles(test).filter((p, i) => test.answers[i] === p.answer).length;

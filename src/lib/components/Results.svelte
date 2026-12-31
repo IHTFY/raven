@@ -2,7 +2,7 @@
   // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { onDestroy } from 'svelte';
   import { breakDue, breakThen, noteGameFinished } from '../ads.js';
-  import { go, route, shareUrl } from '../router.svelte.js';
+  import { go, namesOther, route, shareUrl } from '../router.svelte.js';
   import { duration, shortDate } from '../format.js';
   import { elapsed, prepareTest, testPuzzles, secondTap, store } from '../state.svelte.js';
   import { benchmarkOf } from '../benchmarks.js';
@@ -56,10 +56,10 @@
 
   let alive = true;
   onDestroy(() => (alive = false));
-  // Still on this test's route. Another tab replacing the test remounts this screen as a past result.
+  // Still on this test's route, not an invitation to another generator's test with the same seed. Another tab replacing the test remounts this screen as a past result.
   const onScreen = () => {
-    const [page, seed] = route.path;
-    return page === 'test' && (!seed || seed === test.seed);
+    const [page, seed, version] = route.path;
+    return page === 'test' && (!seed || (seed === test.seed && !namesOther(version)));
   };
   // And the test is still this tab's latest, so starting the next one makes sense.
   const here = () => alive && onScreen() && store.test?.seed === test.seed && store.test?.finished === test.date;

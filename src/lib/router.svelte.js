@@ -275,5 +275,8 @@ export function afterVignette(fn, timeoutMs = 500) {
   addEventListener('popstate', onPop);
 }
 
+/** Whether a test link's last part names another generator, whose test can't be built here. Older links name none. */
+export const namesOther = (version) => /^\d+$/.test(version) && Number(version) !== GENERATOR;
+
 /** Names the generator too, since another one builds different puzzles from the same seed. */
 export const shareUrl = (seed) => `${location.origin}${location.pathname}#/test/${seed}/${GENERATOR}`;

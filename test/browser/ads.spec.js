@@ -462,6 +462,32 @@ test('leaving Results via Back after beforeAd() does not swallow clicks on the d
   await expect(page.getByRole('button', { name: 'Option A' })).toBeVisible();
 });
 
+test('Back from an ad to an invitation for the same test by another generator leaves its buttons working', async ({ page }) => {
+  await withBreaks(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  // The first results load the ad code, which a break needs.
+  await expect(page.locator('.ad-box ins.adsbygoogle')).toHaveCount(1);
+
+  await page.goto('/#/test/abc/6');
+  await page.getByRole('button', { name: 'Take this test' }).click();
+  await breakDue(page);
+  await finishRunningTest(page);
+
+  await page.getByRole('button', { name: 'New test' }).click();
+  await breakCall(page, 'start');
+  await breakCall(page, 'vignette');
+  await expect(page).toHaveURL(/#google_vignette$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/test\/abc$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/test\/abc\/6$/);
+
+  await page.getByRole('button', { name: 'Practice' }).click();
+  await expect(page).toHaveURL(/#\/practice$/);
+});
+
 test('another tab starting a new test during a >3 s full-screen ad stays on the new test when the ad closes', async ({ page, context }) => {
   await withBreaks(page);
   await page.goto('/');
