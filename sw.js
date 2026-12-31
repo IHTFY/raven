@@ -1,9 +1,9 @@
 // @ts-nocheck -- existing strict-lint exception, tracked in #99
 // Service worker template. The build (see vite.config.js) fills in VERSION and PRECACHE and writes it to dist/sw.js.
-const VERSION = '9fa675ce9eec';
-const PRECACHE = ["/","/apple-touch-icon.png","/assets/index-BKr4oVWh.js","/assets/index-Cz_HLtRt.css","/favicon-32.png","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest"];
+const VERSION = 'e82a6dc9ea1e';
+const PRECACHE = ["/","/apple-touch-icon.png","/assets/index-BYjGu7_N.js","/assets/index-Cz_HLtRt.css","/favicon-32.png","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest"];
 // SHA-256 of the built index.html, so install can tell when a CDN edge still serves the previous page.
-const SHELL_HASH = '4c0074a1fa62a3af6b6ade3392dd2e95f992ac0a906c1ba30263defd2c588447';
+const SHELL_HASH = 'ff5fc4c6f56a7bd00bc58e55b06c995d5f1eb0d5d3f8892444e4677ec6d75c7e';
 const PREFIX = 'raven-';
 const CACHE = `${PREFIX}${VERSION}`;
 
