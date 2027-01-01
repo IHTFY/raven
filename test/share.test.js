@@ -1,50 +1,47 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { generateTest } from '../src/lib/engine/generate.js';
 import { share, shareText } from '../src/lib/share.js';
 
 const LINK = 'https://iq.ihtfy.com/#/test/abc/8';
-/** @param {number[]} missed Puzzles missed, counted from 1 */
-const text = (...missed) => shareText(Array.from({ length: 35 }, (_, i) => !missed.includes(i + 1)), LINK);
-const NONE = shareText(Array.from({ length: 35 }, () => false), LINK);
+/** @typedef {import('../src/lib/share.js').Outcome} Outcome */
+
+/** @param {Outcome} outcome @param {number} [count] @returns {Outcome[]} */
+const run = (outcome, count = 35) => Array.from({ length: count }, () => outcome);
+/** @param {Outcome} outcome */
+const every = (outcome) => shareText(run(outcome), LINK);
+
+/** The middling test: 24 right, 7 wrong, and the last four never reached. */
+const MIDDLING = [...run('right', 31), ...run('blank', 4)];
+for (const puzzle of [14, 21, 24, 26, 28, 30, 31]) MIDDLING[puzzle - 1] = 'wrong';
 
 it('sends a perfect, a middling, and an empty test as expected', () => {
-  expect(text()).toBe(`Raven · 35/35
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩🟩🟩
+  expect(every('right')).toBe(`Raven · 35/35
+✅✅✅✅✅✅✅
+✅✅✅✅✅✅✅
+✅✅✅✅✅✅✅
+✅✅✅✅✅✅✅
+✅✅✅✅✅✅✅
 Can you beat it?
 https://iq.ihtfy.com/#/test/abc/8`);
-  expect(text(13, 19, 24, 27, 30, 32, 34)).toBe(`Raven · 28/35
-🟩🟩🟩🟩🟩🟩🟩
-🟩🟩🟩🟩🟩⬛🟩
-🟩🟩🟩🟩⬛🟩🟩
-🟩🟩⬛🟩🟩⬛🟩
-🟩⬛🟩⬛🟩⬛🟩
+  expect(shareText(MIDDLING, LINK)).toBe(`Raven · 24/35
+✅✅✅✅✅✅✅
+✅✅✅✅✅✅❌
+✅✅✅✅✅✅❌
+✅✅❌✅❌✅❌
+✅❌❌➖➖➖➖
 Can you beat it?
 https://iq.ihtfy.com/#/test/abc/8`);
-  expect(NONE).toBe(`Raven · 0/35
-⬛⬛⬛⬛⬛⬛⬛
-⬛⬛⬛⬛⬛⬛⬛
-⬛⬛⬛⬛⬛⬛⬛
-⬛⬛⬛⬛⬛⬛⬛
-⬛⬛⬛⬛⬛⬛⬛
+  expect(every('blank')).toBe(`Raven · 0/35
+➖➖➖➖➖➖➖
+➖➖➖➖➖➖➖
+➖➖➖➖➖➖➖
+➖➖➖➖➖➖➖
+➖➖➖➖➖➖➖
 Can you beat it?
 https://iq.ihtfy.com/#/test/abc/8`);
-});
-
-it('sends the same text for two sets of answers that got the same puzzles right', () => {
-  const puzzles = /** @type {{ answer: number, options: unknown[] }[]} */ (generateTest('abc'));
-  // One player picks the next option on every other puzzle, the other leaves those blank.
-  const guessed = puzzles.map((p, i) => (i % 2 ? (p.answer + 1) % p.options.length : p.answer));
-  const blank = puzzles.map((p, i) => (i % 2 ? null : p.answer));
-  const [one, two] = [guessed, blank].map((answers) => shareText(puzzles.map((p, i) => p.answer === answers[i]), LINK));
-  expect(one).toBe(two);
 });
 
 it('uses only emoji any phone draws in color, and fits one post', () => {
-  for (const result of [text(), text(1, 35), NONE]) {
+  for (const result of [every('right'), every('wrong'), every('blank'), shareText(MIDDLING, LINK)]) {
     const symbols = result.match(/[^\x20-\x7e\n·]/gu) ?? [];
     expect(symbols).toHaveLength(35);
     for (const symbol of symbols) expect(symbol).toMatch(/^\p{Emoji_Presentation}$/u);

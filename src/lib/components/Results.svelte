@@ -79,9 +79,9 @@
   }
 
   async function shareResult() {
-    /** @type {boolean[]} */
-    const right = puzzles.map((_, i) => outcome(i) === 'right');
-    const sent = await share(shareText(right, shareUrl(test.seed)));
+    /** @type {import('../share.js').Outcome[]} */
+    const outcomes = puzzles.map((_, i) => outcome(i));
+    const sent = await share(shareText(outcomes, shareUrl(test.seed)));
     if (sent === 'copied') toast = 'Copied';
     else if (sent === 'failed') toast = 'Couldn’t share';
   }

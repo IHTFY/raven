@@ -1,20 +1,23 @@
 /** The result as text to send, and the way it is sent. */
 
+/** The answer chips on the results screen. */
+const CHIPS = { right: '✅', wrong: '❌', blank: '➖' };
 const PER_ROW = 7;
 
+/** @typedef {keyof typeof CHIPS} Outcome */
+
 /**
- * The result as text: the score, a square per puzzle from easiest to hardest (green for right), and the link to the same
- * test. It names no picture, rule, or answer.
- * @param {boolean[]} right Whether each puzzle was answered right, in test order
+ * The result as text: the score, the answer chips from easiest to hardest, and the link to the same test. It names no picture, rule, or answer.
+ * @param {Outcome[]} outcomes How each puzzle was answered, in test order
  * @param {string} link
  */
-export function shareText(right, link) {
-  const squares = right.map((one) => (one ? '🟩' : '⬛'));
-  const rows = Array.from({ length: Math.ceil(squares.length / PER_ROW) }, (_, row) =>
-    squares.slice(row * PER_ROW, (row + 1) * PER_ROW).join(''),
+export function shareText(outcomes, link) {
+  const chips = outcomes.map((outcome) => CHIPS[outcome]);
+  const rows = Array.from({ length: Math.ceil(chips.length / PER_ROW) }, (_, row) =>
+    chips.slice(row * PER_ROW, (row + 1) * PER_ROW).join(''),
   );
-  const score = right.filter(Boolean).length;
-  return [`Raven · ${String(score)}/${String(right.length)}`, ...rows, 'Can you beat it?', link].join('\n');
+  const score = outcomes.filter((outcome) => outcome === 'right').length;
+  return [`Raven · ${String(score)}/${String(outcomes.length)}`, ...rows, 'Can you beat it?', link].join('\n');
 }
 
 /** A sheet the player closed, or a second tap while one is open. */
