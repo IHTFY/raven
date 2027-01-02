@@ -595,6 +595,17 @@ describe('a stored ad-free token whose check is still pending', () => {
   it('restores the Home footer Privacy link when the loader hides the box or a mid-session purchase arrives', async () => {
     vi.stubGlobal('innerHeight', 915);
     vi.stubGlobal('innerWidth', 412);
+    let observeCallback;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb) {
+          observeCallback = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
     const { Home, ads } = await load();
     ads.noteGameFinished();
     const loader = loaderDouble();
@@ -603,8 +614,13 @@ describe('a stored ad-free token whose check is still pending', () => {
     const footer = () => document.querySelector('footer p:last-child').textContent;
     expect(footer()).toBe('IHTFY · Source · More games');
 
-    // Shared loader hides the aside with display: none !important: refit must not read zero bounds as fitting.
+    // Shared loader hides the aside via CSS without a window resize: the observer restores Privacy.
     aside.style.setProperty('display', 'none', 'important');
+    observeCallback();
+    svelte.flushSync();
+    expect(footer()).toBe('IHTFY · Source · More games · Privacy');
+
+    // A subsequent resize must still not read zero bounds as fitting.
     dispatchEvent(new Event('resize'));
     svelte.flushSync();
     expect(footer()).toBe('IHTFY · Source · More games · Privacy');

@@ -92,10 +92,13 @@
     if (hiddenByFit) aside.style.display = 'none';
   }
 
-  // Also notice when the shared ad loader hides the aside mid-session via CSS without a window resize.
+  // Notice when the shared ad loader hides the aside mid-session via CSS, without running refit()
+  // during entry animations (which temporarily shift the screen vertically on mount).
   $effect(() => {
     if (!aside) return;
-    const observer = new ResizeObserver(refit);
+    const observer = new ResizeObserver(() => {
+      if (getComputedStyle(aside).display === 'none') shown = false;
+    });
     observer.observe(aside);
     return () => {
       observer.disconnect();

@@ -6,7 +6,7 @@
 <script>
   // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { MediaQuery } from 'svelte/reactivity';
-  import { PLAY_AD_SIZES, PLAY_AD_SLOT, showAdAfterInput } from '../ads.js';
+  import { PLAY_AD_SIZES, PLAY_AD_SLOT, holdsToken, showAdAfterInput } from '../ads.js';
   import { trackPurchase } from '../purchase.svelte.js';
 
   /**
@@ -51,7 +51,12 @@
 
   // A new box, so a new ad, each time this screen opens or the size changes.
   $effect(() => {
-    if (box) showAdAfterInput(box, `${name}/${++opened}`);
+    if (!box) return;
+    if (holdsToken()) {
+      purchase.held = true;
+      return;
+    }
+    showAdAfterInput(box, `${name}/${++opened}`);
   });
 </script>
 
