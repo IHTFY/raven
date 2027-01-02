@@ -161,4 +161,18 @@ describe('network first, cache as fallback', () => {
     const request = startWorker({}, () => Promise.reject(new TypeError('offline')));
     await expect(request('/')).rejects.toThrow('offline');
   });
+
+  it('revalidates navigations and precached unhashed files past the HTTP cache', async () => {
+    const calls = [];
+    const request = startWorker({ '/': 'cached page', '/manifest.webmanifest': 'cached manifest' }, async (req, init) => {
+      calls.push({ url: req.url, init });
+      return new Response('live');
+    });
+    await expect(request('/')).resolves.toBe('live');
+    await expect(request('/manifest.webmanifest', 'cors')).resolves.toBe('live');
+    expect(calls).toEqual([
+      { url: 'https://iq.test/', init: { cache: 'no-cache' } },
+      { url: 'https://iq.test/manifest.webmanifest', init: { cache: 'no-cache' } },
+    ]);
+  });
 });

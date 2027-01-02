@@ -79,7 +79,8 @@ function discard(response) {
 // cached copy, the request keeps waiting on the network, and a response is passed on as soon as its
 // headers arrive.
 async function networkElseCache(request, fallback) {
-  const network = fetch(request);
+  // Revalidate past the host's HTTP cache so rapid deploys cannot serve stale HTML against newer caches.
+  const network = fetch(request, { cache: 'no-cache' });
   let timer;
   const deadline = new Promise((resolve) => {
     timer = setTimeout(resolve, NETWORK_WAIT, SLOW);
