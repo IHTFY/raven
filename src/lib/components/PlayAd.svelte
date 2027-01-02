@@ -6,7 +6,7 @@
 <script>
   // @ts-nocheck -- existing strict-lint exception, tracked in #99
   import { MediaQuery } from 'svelte/reactivity';
-  import { PLAY_AD_SIZES, PLAY_AD_SLOT, showAdAfterInput } from '../ads.js';
+  import { PLAY_AD_SIZES, PLAY_AD_SLOT, holdsToken, showAdAfterInput } from '../ads.js';
   import { trackPurchase } from '../purchase.svelte.js';
 
   /**
@@ -30,10 +30,16 @@
     if (!aside || !box) return;
     const root = document.documentElement;
     const track = () => {
+      // The shared loader hides the aside once it confirms an ad-free purchase.
+      if (getComputedStyle(aside).display === 'none' || !box.getClientRects().length) {
+        root.style.removeProperty('--play-ad-right');
+        return;
+      }
       const px = root.clientWidth - box.getBoundingClientRect().left + 150;
       root.style.setProperty('--play-ad-right', `${Math.round(px)}px`);
     };
     const observer = new ResizeObserver(track);
+    observer.observe(root);
     observer.observe(aside);
     addEventListener('resize', track);
     return () => {
@@ -45,7 +51,12 @@
 
   // A new box, so a new ad, each time this screen opens or the size changes.
   $effect(() => {
-    if (box) showAdAfterInput(box, `${name}/${++opened}`);
+    if (!box) return;
+    if (holdsToken()) {
+      purchase.held = true;
+      return;
+    }
+    showAdAfterInput(box, `${name}/${++opened}`);
   });
 </script>
 

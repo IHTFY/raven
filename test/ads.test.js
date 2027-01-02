@@ -318,12 +318,24 @@ describe('full-screen ad breaks', () => {
     expect(ads.calls).toEqual([{ sound: false }, 'a']);
   });
 
-  it('stays quiet when a blocker serves an empty loader script', async () => {
+  it('stays quiet when a blocker serves an empty loader script and retries on the next request', async () => {
     const { showAd } = await loadAds();
     delete window.ihtfyAds;
-    showAd(document.createElement('div'), 'a');
+    const firstBox = document.createElement('div');
+    showAd(firstBox, 'a');
+    const removeSpy = vi.spyOn(added[0], 'remove');
     added[0].dispatchEvent(new Event('load'));
     await tick();
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    const secondBox = document.createElement('div');
+    const show = vi.fn();
+    showAd(secondBox, 'b');
+    expect(added).toHaveLength(2);
+    window.ihtfyAds = { show };
+    added[1].dispatchEvent(new Event('load'));
+    await tick();
+    expect(show.mock.calls).toEqual([[secondBox, 'b']]);
   });
 
   it("never prepares full-screen ads during a buyer's startup load", async () => {

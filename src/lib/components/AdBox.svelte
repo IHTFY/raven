@@ -32,6 +32,12 @@
   // svelte-ignore state_referenced_locally
   let size = $state(candidates[0]);
   $effect(() => {
+    if (!slot) {
+      picked = false;
+      size = undefined;
+      shown = false;
+      return;
+    }
     if (size === undefined && !picked) size = candidates[0];
   });
   const [width, height] = $derived(size?.split('x') ?? []);
@@ -39,12 +45,15 @@
   let aside = $state();
   let box = $state();
   let picked = false;
+  let hiddenByFit = false;
 
   // The aside stretches across its screen, so the box's own bounds are checked too: a box wider than the
   // room overflows the aside and the window, and sits inside the aside's padding when it fits.
   const fits = () => {
+    const style = getComputedStyle(aside);
+    if (style.display === 'none') return false;
     const { bottom, left, right } = aside.getBoundingClientRect();
-    const { paddingLeft, paddingRight } = getComputedStyle(aside);
+    const { paddingLeft, paddingRight } = style;
     const inner = {
       left: left + (parseFloat(paddingLeft) || 0),
       right: right - (parseFloat(paddingRight) || 0),
@@ -62,6 +71,7 @@
   $effect(() => {
     if (!aside || !box || picked) return;
     picked = true;
+    hiddenByFit = false;
     const best = candidates.find((candidate) => {
       const [w, h] = candidate.split('x');
       box.style.width = `${w}px`;
@@ -76,15 +86,29 @@
   // The display is set here, not in the markup: the box must be on the page, however briefly, to be measured.
   function refit() {
     if (!aside || !picked) return;
-    aside.style.display = '';
+    if (hiddenByFit && aside.style.getPropertyPriority('display') !== 'important') aside.style.display = '';
     shown = fits();
-    aside.style.display = shown ? '' : 'none';
+    hiddenByFit = !shown && getComputedStyle(aside).display !== 'none';
+    if (hiddenByFit) aside.style.display = 'none';
   }
+
+  // Notice when the shared ad loader hides the aside mid-session via CSS, without running refit()
+  // during entry animations (which temporarily shift the screen vertically on mount).
+  $effect(() => {
+    if (!aside) return;
+    const observer = new ResizeObserver(() => {
+      if (getComputedStyle(aside).display === 'none') shown = false;
+    });
+    observer.observe(aside);
+    return () => {
+      observer.disconnect();
+    };
+  });
 </script>
 
 <svelte:window onresize={refit} />
 
-{#if size}
+{#if slot && size}
   <aside class="ad" bind:this={aside}>
     <p class="links muted small"><a href="https://ihtfy.com/privacy/">Privacy</a></p>
     <p class="muted small">Advertisements</p>

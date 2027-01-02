@@ -522,3 +522,69 @@ test('another tab starting a new test during a >3 s full-screen ad stays on the 
   await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
   await tabB.close();
 });
+
+test('mid-session ad-free hiding the play rail does not collapse desktop Sheets off-screen', async ({ page }) => {
+  await withBreaks(page, 'async () => true');
+  await page.setViewportSize({ width: 1550, height: 800 });
+  await page.goto('/#/practice');
+  await expect(page.locator('aside.ad [data-ad-size="300x600"]')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--play-ad-right')))
+    .not.toBe('');
+
+  // Simulate the shared loader hiding the rail mid-session via display: none !important.
+  await page.evaluate(() => {
+    const aside = document.querySelector('aside.ad');
+    aside?.style.setProperty('display', 'none', 'important');
+  });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--play-ad-right')))
+    .toBe('');
+
+  // Opening the Practice sheet must stay on-screen with full width, not collapse to 0px off-screen.
+  await page.getByRole('button', { name: 'Option A' }).click();
+  await page.getByRole('button', { name: 'Why?' }).click();
+  const sheet = page.locator('[role="dialog"]');
+  await expect(sheet).toBeVisible();
+  const bounds = await sheet.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds.width).toBeGreaterThan(200);
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(Math.abs(bounds.x + bounds.width / 2 - 775)).toBeLessThan(30);
+  await page.keyboard.press('Escape');
+
+  // Returning to the tab with a newly stored ad-free token unmounts the rail cleanly.
+  await page.evaluate(() => {
+    localStorage.setItem('ihtfy-ad-free', 'token');
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.locator('aside.ad')).toHaveCount(0);
+});
+
+test('Results ad box stays visible during entry animation when the viewport has only a few pixels to spare', async ({ page }) => {
+  await withBreaks(page);
+  // Start slightly taller to measure the exact resting height of Results + its ad box, then re-open
+  // Results at a tight viewport height (~4 px to spare) with motion enabled so in:rise shifts by 12 px.
+  await page.setViewportSize({ width: 412, height: 920 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  const aside = page.locator('aside.ad');
+  await expect(aside).toBeVisible();
+  const needed = await page.evaluate(() => {
+    const main = document.querySelector('main')?.getBoundingClientRect();
+    const ad = document.querySelector('aside.ad')?.getBoundingClientRect();
+    if (!main || !ad) throw new Error('missing layout');
+    return Math.ceil(ad.bottom - main.top);
+  });
+
+  // Navigate to Home, tighten the viewport so only ~4 px of vertical slack remains, then finish a new test.
+  await page.getByRole('button', { name: 'Home' }).click();
+  await page.setViewportSize({ width: 412, height: needed + 4 });
+  await page.getByRole('button', { name: 'Take the test' }).click();
+  await finishRunningTest(page);
+  // Wait past the 180 ms in:rise transition; the observer must not hide the ad box.
+  await page.waitForTimeout(300);
+  await expect(page.locator('aside.ad')).toBeVisible();
+  await expect(page.locator('.ad-box ins.adsbygoogle')).toHaveCount(1);
+});
