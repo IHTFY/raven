@@ -1,6 +1,6 @@
 // @ts-nocheck -- existing strict-lint exception, tracked in #99
 // Service worker template. The build (see vite.config.js) fills in VERSION and PRECACHE and writes it to dist/sw.js.
-const VERSION = '5d5593c4beba';
+const VERSION = 'ab5d6f0d4f29';
 const PRECACHE = ["/","/apple-touch-icon.png","/assets/index-Cz_HLtRt.css","/assets/index-lQiOqUfx.js","/favicon-32.png","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest"];
 // SHA-256 of the built index.html, so install can tell when a CDN edge still serves the previous page.
 const SHELL_HASH = '5afc8e2d00213f25e9cf4f4653e984d7525446ea00614624e248957ffbd1b0e3';
@@ -79,7 +79,8 @@ function discard(response) {
 // cached copy, the request keeps waiting on the network, and a response is passed on as soon as its
 // headers arrive.
 async function networkElseCache(request, fallback) {
-  const network = fetch(request);
+  // Revalidate past the host's HTTP cache so rapid deploys cannot serve stale HTML against newer caches.
+  const network = fetch(request, { cache: 'no-cache' });
   let timer;
   const deadline = new Promise((resolve) => {
     timer = setTimeout(resolve, NETWORK_WAIT, SLOW);
