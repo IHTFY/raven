@@ -522,3 +522,41 @@ test('another tab starting a new test during a >3 s full-screen ad stays on the 
   await expect(page.getByRole('button', { name: 'All puzzles' })).toBeVisible();
   await tabB.close();
 });
+
+test('mid-session ad-free hiding the play rail does not collapse desktop Sheets off-screen', async ({ page }) => {
+  await withBreaks(page, 'async () => true');
+  await page.setViewportSize({ width: 1550, height: 800 });
+  await page.goto('/#/practice');
+  await expect(page.locator('aside.ad [data-ad-size="300x600"]')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--play-ad-right')))
+    .not.toBe('');
+
+  // Simulate the shared loader hiding the rail mid-session via display: none !important.
+  await page.evaluate(() => {
+    const aside = document.querySelector('aside.ad');
+    aside?.style.setProperty('display', 'none', 'important');
+  });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--play-ad-right')))
+    .toBe('');
+
+  // Opening the Practice sheet must stay on-screen with full width, not collapse to 0px off-screen.
+  await page.getByRole('button', { name: 'Option A' }).click();
+  await page.getByRole('button', { name: 'Why?' }).click();
+  const sheet = page.locator('[role="dialog"]');
+  await expect(sheet).toBeVisible();
+  const bounds = await sheet.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds.width).toBeGreaterThan(200);
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(Math.abs(bounds.x + bounds.width / 2 - 775)).toBeLessThan(30);
+  await page.keyboard.press('Escape');
+
+  // Returning to the tab with a newly stored ad-free token unmounts the rail cleanly.
+  await page.evaluate(() => {
+    localStorage.setItem('ihtfy-ad-free', 'token');
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.locator('aside.ad')).toHaveCount(0);
+});

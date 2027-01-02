@@ -30,10 +30,16 @@
     if (!aside || !box) return;
     const root = document.documentElement;
     const track = () => {
+      // The shared loader hides the aside once it confirms an ad-free purchase.
+      if (getComputedStyle(aside).display === 'none' || !box.getClientRects().length) {
+        root.style.removeProperty('--play-ad-right');
+        return;
+      }
       const px = root.clientWidth - box.getBoundingClientRect().left + 150;
       root.style.setProperty('--play-ad-right', `${Math.round(px)}px`);
     };
     const observer = new ResizeObserver(track);
+    observer.observe(root);
     observer.observe(aside);
     addEventListener('resize', track);
     return () => {

@@ -75,12 +75,20 @@ const load = () =>
     const script = document.createElement('script');
     script.async = true;
     script.src = LOADER;
-    script.addEventListener('load', resolve);
-    script.addEventListener('error', () => {
+    const fail = () => {
       script.remove();
       loader = null;
       reject(new Error('The ad loader did not load'));
+    };
+    script.addEventListener('load', () => {
+      // A blocker can answer with an empty script.
+      if (typeof window.ihtfyAds?.show !== 'function') {
+        fail();
+        return;
+      }
+      resolve();
     });
+    script.addEventListener('error', fail);
     document.head.appendChild(script);
   }));
 
@@ -107,13 +115,16 @@ function heldToken() {
 export const mayBeAdFree = () => heldToken() !== '';
 
 // The tokens the loader has found invalid, and the check under way or done for one token. A different token
-// (a purchase restored in another tab) is checked afresh.
+// (a purchase restored in another tab) is checked afresh. Once confirmed, the loader's ad-free CSS rule lasts
+// for the life of the page, so confirmedBuyer latches too.
 const rejectedTokens = new Set();
+let confirmedBuyer = false;
 let purchaseCheck = null;
 let checkedToken = null;
 
 /** Whether the ad boxes must stay away: this browser holds a token and the loader hasn't found it invalid. */
 export const holdsToken = () => {
+  if (confirmedBuyer) return true;
   const token = heldToken();
   return token !== '' && !rejectedTokens.has(token);
 };
@@ -124,14 +135,21 @@ export const holdsToken = () => {
  * load or can't verify, the token stays unchecked and so keeps the boxes away; a later call tries again.
  */
 export function checkPurchase() {
+  if (confirmedBuyer) return Promise.resolve();
   const token = heldToken();
   if (token === '') return Promise.resolve();
   if (purchaseCheck && checkedToken === token) return purchaseCheck;
   checkedToken = token;
   const check = load()
-    .then(() => window.ihtfyAds.adFree())
-    .then((valid) => {
-      if (!valid) rejectedTokens.add(token);
+    .then(() => {
+      if (typeof window.ihtfyAds?.adFree !== 'function') throw new Error('The ad loader is missing adFree');
+      const current = heldToken();
+      return Promise.resolve(window.ihtfyAds.adFree()).then((valid) => ({ current, valid }));
+    })
+    .then(({ current, valid }) => {
+      if (typeof valid !== 'boolean') throw new Error('The ad loader did not answer');
+      if (valid) confirmedBuyer = true;
+      else if (current) rejectedTokens.add(current);
     })
     .catch(() => {
       if (purchaseCheck === check) purchaseCheck = null;

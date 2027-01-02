@@ -514,4 +514,109 @@ describe('a stored ad-free token whose check is still pending', () => {
     await settle();
     expect(document.querySelectorAll('aside')).toHaveLength(0);
   });
+
+  it('clears --play-ad-right when the loader hides the play rail mid-session and unmounts it on return', async () => {
+    wide();
+    let resizeCallback;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb) {
+          resizeCallback = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1600 });
+    const { Quiz, state } = await load();
+    state.startTest('abc');
+    const loader = loaderDouble();
+    const [box] = show(Quiz);
+    const aside = box.closest('aside');
+    expect(aside).not.toBeNull();
+
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ left: 1200, right: 1500, top: 8, bottom: 608, width: 300, height: 600 });
+    vi.spyOn(box, 'getClientRects').mockReturnValue([{ left: 1200, top: 8, width: 300, height: 600 }]);
+    resizeCallback();
+    expect(document.documentElement.style.getPropertyValue('--play-ad-right')).toBe('550px');
+
+    // Shared loader hides the aside via display: none !important before focus fires.
+    aside.style.setProperty('display', 'none', 'important');
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 });
+    vi.spyOn(box, 'getClientRects').mockReturnValue([]);
+    resizeCallback();
+    expect(document.documentElement.style.getPropertyValue('--play-ad-right')).toBe('');
+
+    // Returning with an ad-free token unmounts the rail once confirmed and keeps it unmounted even if tokens clear.
+    document.cookie = 'ihtfy-ad-free=purchased';
+    dispatchEvent(new Event('focus'));
+    svelte.flushSync();
+    await loader.arrive();
+    await loader.answer(true);
+    expect(document.querySelectorAll('aside')).toHaveLength(0);
+
+    document.cookie = 'ihtfy-ad-free=; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    dispatchEvent(new Event('focus'));
+    svelte.flushSync();
+    expect(document.querySelectorAll('aside')).toHaveLength(0);
+  });
+
+  it('keeps an existing play rail mounted when a mid-session token is rejected, without requesting a second ad', async () => {
+    wide();
+    const { Quiz, state } = await load();
+    state.startTest('abc');
+    const loader = loaderDouble();
+    const [initialBox] = show(Quiz);
+    dispatchEvent(new Event('pointerdown'));
+    await settle();
+    await loader.arrive();
+    expect(window.ihtfyAds.show).toHaveBeenCalledTimes(1);
+
+    document.cookie = 'ihtfy-ad-free=invalid-token';
+    dispatchEvent(new Event('focus'));
+    await settle();
+    expect(document.querySelector('[data-ad-slot]')).toBe(initialBox);
+    await loader.answer(false);
+    expect(document.querySelector('[data-ad-slot]')).toBe(initialBox);
+    expect(window.ihtfyAds.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the space collapsed when an ad-blocker stub returns non-boolean from adFree', async () => {
+    const { Results } = await finishedTest();
+    window.ihtfyAds = { show: vi.fn(), adFree: () => undefined };
+    show(Results);
+    const script = document.head.appendChild.mock.calls.map(([el]) => el).find((el) => el.src?.endsWith('/ads/v1.js'));
+    script.dispatchEvent(new Event('load'));
+    await settle();
+    expect(document.querySelectorAll('aside')).toHaveLength(0);
+  });
+
+  it('restores the Home footer Privacy link when the loader hides the box or a mid-session purchase arrives', async () => {
+    vi.stubGlobal('innerHeight', 915);
+    vi.stubGlobal('innerWidth', 412);
+    const { Home, ads } = await load();
+    ads.noteGameFinished();
+    const loader = loaderDouble();
+    const [box] = show(Home);
+    const aside = box.closest('aside');
+    const footer = () => document.querySelector('footer p:last-child').textContent;
+    expect(footer()).toBe('IHTFY · Source · More games');
+
+    // Shared loader hides the aside with display: none !important: refit must not read zero bounds as fitting.
+    aside.style.setProperty('display', 'none', 'important');
+    dispatchEvent(new Event('resize'));
+    svelte.flushSync();
+    expect(footer()).toBe('IHTFY · Source · More games · Privacy');
+
+    // Returning with a purchased token unmounts the ad once confirmed, restores Logo, and keeps footer Privacy.
+    document.cookie = 'ihtfy-ad-free=purchased';
+    dispatchEvent(new Event('focus'));
+    svelte.flushSync();
+    await loader.arrive();
+    await loader.answer(true);
+    expect(document.querySelectorAll('aside')).toHaveLength(0);
+    expect(document.querySelector('.logo')).not.toBeNull();
+    expect(footer()).toBe('IHTFY · Source · More games · Privacy');
+  });
 });
